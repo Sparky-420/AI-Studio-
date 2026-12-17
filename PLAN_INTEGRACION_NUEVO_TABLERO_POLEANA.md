@@ -1,5 +1,8 @@
 # PLAN DE RECONCILIACIÓN NORMATIVA E INTEGRACIÓN DEL NUEVO TABLERO 2.5D — POLEANA: LECUMBERRI
 
+> ⚠️ **SUPERADO el 2026-12-17:** el mapeo vigente es `COORDENADAS-Y-RUTA-POLEANA.md` (dictado por Daniel). Donde este documento contradiga ese mapeo —liberación, corredor de Cantón, pasos morados, zonas seguras sin desplazamiento— manda el mapeo. Léelo antes de tocar el tablero.
+
+
 **Fecha de elaboración:** 2026-12-16  
 **Documento base de partida:** `PLAN_CORRECCION_POLEANA.md` (se conserva intacto en la raíz como documento histórico de auditoría y reconciliación del motor).  
 **Alcance estricto:** Documento integral de especificación normativa definitiva, corrección de contradicciones y planeación técnica por capas para integrar un nuevo escenario artístico 2.5D conservando el motor lógico, la identidad de Poleana y la distribución Android (APK/AAB).  

@@ -690,7 +690,7 @@ export class LecumberriCanvasRenderer {
 
   /**
    * Projects the 16x16 (Y, X) logical matrix, 0.5 subdivisions, axis indices, team zones,
-   * safe inner lanes (1..7), Cantón approaches, and purple Libertad stairs onto the 2.5D board surface.
+   * zonas seguras 1..7 desplazadas y casas 1..7 onto the 2.5D board surface.
    */
   private drawCoordinateMatrixOverlay(ctx: CanvasRenderingContext2D) {
     ctx.save();
@@ -788,7 +788,11 @@ export class LecumberriCanvasRenderer {
     for (const lane of Object.values(ALT_SAFE_LANES)) {
       const bif = getCoordYXForTrackIndex(lane.bifurcationTrackIdx);
       const conv = getCoordYXForTrackIndex(lane.convergenceTrackIdx);
-      const pts = [bif, ...lane.coordsYX, conv].map((c) => gridToScreen(c.y, c.x));
+      const pts = [
+        gridToScreen(bif.y, bif.x),
+        ...lane.centersYX.map((c) => geometricToScreen(c.y, c.x)),
+        gridToScreen(conv.y, conv.x),
+      ];
       ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
       ctx.lineWidth = 1.6;
       ctx.setLineDash([3, 2.5]);
@@ -798,13 +802,13 @@ export class LecumberriCanvasRenderer {
       ctx.setLineDash([]);
     }
 
-    // 5. Team Cantón approaches from convergence '4' to purple Libertad stairs
+    // 5. Casa de cada equipo: desde su 9 propio por su zigzag 1..7 (meta al brincar del 7)
     for (const seat of Object.values(SEAT_GEOMETRIES)) {
       const pal = COLOR_PALETTE[seat.color];
-      const entry = getCoordYXForTrackIndex(seat.cantonEntryIndex);
+      const entry = getCoordYXForTrackIndex(seat.casaEntryIndex);
       const pts = [
         gridToScreen(entry.y, entry.x),
-        ...seat.cantonCoords.map((gp) => gridToScreen(gp.y, gp.x)),
+        ...seat.casaCoords.map((gp) => gridToScreen(gp.y, gp.x)),
       ];
       ctx.strokeStyle = `${pal.hex}99`;
       ctx.lineWidth = 1.8;
@@ -815,36 +819,22 @@ export class LecumberriCanvasRenderer {
 
     // 6. Cell-level labels & (Y,X) coordinates centered on active ROWS[y][x] cells
     const salidaSet = new Set(Object.values(SEAT_GEOMETRIES).map((s) => s.salidaIndex));
-    const cantonEntrySet = new Set(Object.values(SEAT_GEOMETRIES).map((s) => s.cantonEntryIndex));
+    const casaEntrySet = new Set(Object.values(SEAT_GEOMETRIES).map((s) => s.casaEntryIndex));
 
     for (let y = 0; y < GRID_COUNT; y++) {
       for (let x = 0; x < GRID_COUNT; x++) {
         const cell = ROWS[y][x];
         if (cell.kind === 'COURTYARD') continue;
 
-        const c = gridToScreen(y, x);
+        const c = geometricToScreen(cell.centerY, cell.centerX); // centro real (desplazado en zona segura 2..6)
         const depthScale = 0.88 + (y / 16) * 0.16;
 
         // Subtle perspective frame per logical cell type
-        if (cell.kind === 'STAIR_LIBERTAD') {
-          this.drawGridQuadYX(ctx, y + 0.06, x + 0.06, y + 0.94, x + 0.94);
-          ctx.fillStyle = 'rgba(168, 85, 247, 0.24)';
-          ctx.fill();
-          ctx.strokeStyle = '#C084FC';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-        } else if (cell.kind === 'ALT_SAFE_LANE') {
+        if (cell.kind === 'ALT_SAFE_LANE') {
           this.drawGridQuadYX(ctx, y + 0.08, x + 0.08, y + 0.92, x + 0.92);
           ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
           ctx.fill();
           ctx.strokeStyle = 'rgba(52, 211, 153, 0.6)';
-          ctx.lineWidth = 1.05;
-          ctx.stroke();
-        } else if (cell.kind === 'CANTON_LANE' && cell.color) {
-          this.drawGridQuadYX(ctx, y + 0.08, x + 0.08, y + 0.92, x + 0.92);
-          ctx.fillStyle = `${COLOR_PALETTE[cell.color].hex}22`;
-          ctx.fill();
-          ctx.strokeStyle = `${COLOR_PALETTE[cell.color].hex}88`;
           ctx.lineWidth = 1.05;
           ctx.stroke();
         } else if (cell.kind === 'BASE_CELL' && cell.color) {
@@ -855,8 +845,8 @@ export class LecumberriCanvasRenderer {
         } else if (cell.kind === 'PERIMETER') {
           const isSalida = cell.trackIndex !== null && salidaSet.has(cell.trackIndex);
           const isBif = cell.trackIndex !== null && BIFURCATION_BY_TRACK[cell.trackIndex] !== undefined;
-          const isCantonEntry = cell.trackIndex !== null && cantonEntrySet.has(cell.trackIndex);
-          if (isSalida || isBif || isCantonEntry || cell.color) {
+          const isCasaEntry = cell.trackIndex !== null && casaEntrySet.has(cell.trackIndex);
+          if (isSalida || isBif || isCasaEntry || cell.color) {
             this.drawGridQuadYX(ctx, y + 0.06, x + 0.06, y + 0.94, x + 0.94);
             ctx.strokeStyle = cell.color
               ? `${COLOR_PALETTE[cell.color].hex}B8`
@@ -869,22 +859,15 @@ export class LecumberriCanvasRenderer {
         }
 
         // Cell label + micro (y,x) text with clean dark halo for high legibility
-        const mainText =
-          cell.kind === 'ALT_SAFE_LANE'
-            ? `S${cell.label}`
-            : cell.kind === 'CANTON_LANE'
-              ? 'C'
-              : cell.label;
+        const mainText = cell.kind === 'ALT_SAFE_LANE' ? `S${cell.label}` : cell.label;
         const coordText = `${y},${x}`;
 
         const mainColor =
-          cell.kind === 'STAIR_LIBERTAD'
-            ? '#E9D5FF'
-            : cell.kind === 'ALT_SAFE_LANE'
-              ? '#6EE7B7'
-              : cell.color
-                ? COLOR_PALETTE[cell.color].hex
-                : '#F1EDE4';
+          cell.kind === 'ALT_SAFE_LANE'
+            ? '#6EE7B7'
+            : cell.color
+              ? COLOR_PALETTE[cell.color].hex
+              : '#F1EDE4';
 
         ctx.strokeStyle = 'rgba(7, 11, 17, 0.9)';
         ctx.lineWidth = 2.4;
@@ -1021,7 +1004,7 @@ export class LecumberriCanvasRenderer {
         ctx.lineWidth = 1.6;
         ctx.stroke();
 
-        const c = gridToScreen(y, x);
+        const c = geometricToScreen(cell.centerY, cell.centerX); // centro real (desplazado en zona segura 2..6)
         const info = `(${y},${x}) · c(${cell.centerY.toFixed(1)},${cell.centerX.toFixed(1)}) · ${cell.id}${cell.label ? ` [${cell.label}]` : ''}`;
         ctx.font = '700 9.5px "JetBrains Mono", monospace';
         const tw = ctx.measureText(info).width + 14;
@@ -1176,7 +1159,7 @@ export class LecumberriCanvasRenderer {
       const isCap = m.willCaptureTokenIds.length > 0;
       const ring = isCap
         ? '#EF4444'
-        : m.willReachLibertad
+        : m.willReachMeta
           ? '#22C55E'
           : m.toAltLane
             ? '#FACC15'

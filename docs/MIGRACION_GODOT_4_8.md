@@ -1,5 +1,8 @@
 # Guía de Migración a Godot 4.8 — Poleana: Lecumberri 2.5D
 
+> ⚠️ **SUPERADO el 2026-12-17:** el mapeo vigente es `COORDENADAS-Y-RUTA-POLEANA.md` (dictado por Daniel). Donde este documento contradiga ese mapeo —liberación, corredor de Cantón, pasos morados, zonas seguras sin desplazamiento— manda el mapeo. Léelo antes de tocar el tablero.
+
+
 Este documento describe cómo trasladar directamente los módulos de TypeScript en `src/game/` a escenas y scripts **GDScript tipados en Godot 4.8**, preservando sin cambios la geometría `(Y, X)`, el circuito antihorario de 60 casillas, la convivencia ambiental libre de los 16 prisioneros en el patio central abierto (sin jaulas interiores), la modalidad opcional de policías corruptos, el orden fijo de turnos **AZUL → ROJO → AMARILLO → VERDE** y la máquina de 8 estados.
 
 ---
@@ -91,10 +94,10 @@ Portar directamente desde `src/game/boardGeometry.ts`:
   	return geometric_to_screen(float(y) + 0.5, float(x) + 0.5, lift_z)
   ```
 - **Circuito exterior de 60 casillas**: copiar literalmente `PERIMETER_COORDS_YX` (índices `0..59`), donde:
-  - Azul: `Salida (0,0) = 0`, `Cantón (0,5) = 55`, `Bifurcación (5,0) = 5`
-  - Rojo: `Salida (15,0) = 15`, `Cantón (10,0) = 10`, `Bifurcación (15,5) = 20`
-  - Amarillo: `Salida (15,15) = 30`, `Cantón (15,10) = 25`, `Bifurcación (10,15) = 35`
-  - Verde: `Salida (0,15) = 45`, `Cantón (5,15) = 40`, `Bifurcación (0,10) = 50`
+  - Azul: `X (6,0) = 6`, `9 propio (0,0) = 0`, `Divergencia (5,0) = 5`
+  - Rojo: `X (15,6) = 21`, `9 propio (15,0) = 15`, `Divergencia (15,5) = 20`
+  - Amarillo: `X (9,15) = 36`, `9 propio (15,15) = 30`, `Divergencia (10,15) = 35`
+  - Verde: `X (0,9) = 51`, `9 propio (0,15) = 45`, `Divergencia (0,10) = 50`
 
 ---
 
