@@ -26,16 +26,17 @@ export const META_STEP = 62;
 /**
  * Exact 4 outer corners of the 16x16 grid inside the 1344x756 Lecumberri interface.
  * Convention strictly (Y, X):
- *   (Y=0, X=0)   -> (396, 227) Top-Left
- *   (Y=0, X=16)  -> (951, 227) Top-Right
- *   (Y=16, X=16) -> (993, 599) Bottom-Right
- *   (Y=16, X=0)  -> (355, 599) Bottom-Left
+ * Imagen de Daniel (lecumberri-board-daniel.jpg) sembrada bajo la malla:
+ *   (Y=0, X=0)   -> (181, 162) Top-Left
+ *   (Y=0, X=16)  -> (1162, 162) Top-Right
+ *   (Y=16, X=16) -> (1235, 678) Bottom-Right
+ *   (Y=16, X=0)  -> (113, 678) Bottom-Left
  */
 const GRID_CORNERS_YX: Array<{ y: number; x: number; sx: number; sy: number }> = [
-  { y: 0, x: 0, sx: 396, sy: 227 },
-  { y: 0, x: 16, sx: 951, sy: 227 },
-  { y: 16, x: 16, sx: 993, sy: 599 },
-  { y: 16, x: 0, sx: 355, sy: 599 },
+  { y: 0, x: 0, sx: 181, sy: 162 },
+  { y: 0, x: 16, sx: 1162, sy: 162 },
+  { y: 16, x: 16, sx: 1235, sy: 678 },
+  { y: 16, x: 0, sx: 113, sy: 678 },
 ];
 
 function solveHomographyYX(): number[] {

@@ -73,14 +73,14 @@ interface GameBoardViewProps {
   }) => void;
 }
 
-const INTERFACE_BG_URL = '/assets/lecumberri-board-clean.jpg';
+const INTERFACE_BG_URL = '/assets/lecumberri-board-daniel.jpg'; // imagen de Daniel bajo la malla
 
 // Tight compound crop maximizing Lecumberri courtyard surface without clipping corner towers/jails
 const SCENE_CROP = {
-  x: 266,
-  y: 74,
-  w: 812,
-  h: 602,
+  x: 70,
+  y: 96,
+  w: 1204,
+  h: 600,
 };
 
 const SquadPrefix: Record<string, string> = {
@@ -1331,7 +1331,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                     className={`${texClass} pointer-events-none absolute flex items-center justify-center rounded-xl border px-4 shadow-lg`}
                     style={{
                       left: 520,
-                      top: 82,
+                      top: 96,
                       width: 304,
                       height: 46,
                       borderColor: `${theme.accent}B3`,

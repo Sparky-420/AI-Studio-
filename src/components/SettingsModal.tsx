@@ -187,7 +187,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   style={{ borderColor: resolved.border }}
                 >
                   <img
-                    src="/assets/lecumberri-board-clean.jpg"
+                    src="/assets/lecumberri-board-daniel.jpg"
                     alt=""
                     draggable={false}
                     className="h-full w-full object-cover"

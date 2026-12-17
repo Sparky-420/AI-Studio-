@@ -549,6 +549,7 @@ export class LecumberriCanvasRenderer {
     }
 
     this.drawBoardTextureOverlay(ctx);
+    this.drawArtworkCorrections(ctx);
     this.drawTurnIndicators(ctx, state);
     if (showCoordinates) {
       this.drawCoordinateMatrixOverlay(ctx);
@@ -561,6 +562,62 @@ export class LecumberriCanvasRenderer {
     this.drawAmbientMotes(ctx);
     this.drawParticlesAndCallouts(ctx);
 
+    ctx.restore();
+  }
+
+
+  /**
+   * La imagen de Daniel va sembrada bajo la malla; esta capa corrige lo que el
+   * arte trae mal según COORDENADAS-Y-RUTA-POLEANA.md: tapa las 4 escaleras
+   * moradas inventadas (no son garitas ni entradas/salidas) y el peón quemado,
+   * y dibuja las 4 zonas seguras 1..7 completas (2..6 desplazadas media casilla),
+   * que en el arte faltan a izquierda y derecha.
+   */
+  private drawArtworkCorrections(ctx: CanvasRenderingContext2D) {
+    ctx.save();
+    // Parches de patio sobre las escaleras moradas (centros geométricos Y,X)
+    const stairPatches: Array<[number, number]> = [
+      [5.3, 5.6],
+      [5.3, 10.6],
+      [10.2, 4.9],
+      [10.2, 11.3],
+    ];
+    for (const [cy, cx] of stairPatches) {
+      this.drawGridQuadYX(ctx, cy - 0.85, cx - 0.85, cy + 0.85, cx + 0.85);
+      ctx.fillStyle = 'rgba(122, 106, 88, 0.97)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(60, 50, 40, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    // Peón quemado sobre la casilla 3 verde (fila1,col7): casilla verde con su 3
+    this.drawGridQuadYX(ctx, 0.04, 6.04, 0.96, 6.96);
+    ctx.fillStyle = COLOR_PALETTE.green.hex;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.stroke();
+    const p3 = geometricToScreen(0.5, 6.5);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 15px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('3', p3.x, p3.y);
+    // Zonas seguras completas en piedra clara con su número
+    for (const lane of Object.values(ALT_SAFE_LANES)) {
+      lane.centersYX.forEach((c, slot) => {
+        this.drawGridQuadYX(ctx, c.y - 0.46, c.x - 0.46, c.y + 0.46, c.x + 0.46);
+        ctx.fillStyle = 'rgba(232, 220, 195, 0.96)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(70, 58, 44, 0.8)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        const pt = geometricToScreen(c.y, c.x);
+        const depth = 0.82 + (c.y / 16) * 0.3;
+        ctx.fillStyle = '#2A2118';
+        ctx.font = `800 ${(15 * depth).toFixed(1)}px "JetBrains Mono", monospace`;
+        ctx.fillText(String(slot + 1), pt.x, pt.y);
+      });
+    }
     ctx.restore();
   }
 

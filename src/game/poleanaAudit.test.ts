@@ -174,10 +174,10 @@ test('3. Conversiones geométrica <-> lógica <-> pantalla son inversas y respet
   const tr = geometricToScreen(0, 16);
   const br = geometricToScreen(16, 16);
   const bl = geometricToScreen(16, 0);
-  assert.ok(Math.hypot(tl.x - 396, tl.y - 227) < 0.01);
-  assert.ok(Math.hypot(tr.x - 951, tr.y - 227) < 0.01);
-  assert.ok(Math.hypot(br.x - 993, br.y - 599) < 0.01);
-  assert.ok(Math.hypot(bl.x - 355, bl.y - 599) < 0.01);
+  assert.ok(Math.hypot(tl.x - 181, tl.y - 162) < 0.01);
+  assert.ok(Math.hypot(tr.x - 1162, tr.y - 162) < 0.01);
+  assert.ok(Math.hypot(br.x - 1235, br.y - 678) < 0.01);
+  assert.ok(Math.hypot(bl.x - 113, bl.y - 678) < 0.01);
 
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
@@ -789,8 +789,8 @@ test('Audit 13d. Superposición de coordenadas 2.5D ON/OFF, hitTest en patio y a
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
       const p = gridToScreen(y, x);
-      assert.ok(p.x > 355 && p.x < 993, `X fuera de perspectiva en (${y},${x}): ${p.x}`);
-      assert.ok(p.y > 227 && p.y < 599, `Y fuera de perspectiva en (${y},${x}): ${p.y}`);
+      assert.ok(p.x > 100 && p.x < 1245, `X fuera de perspectiva en (${y},${x}): ${p.x}`);
+      assert.ok(p.y > 155 && p.y < 690, `Y fuera de perspectiva en (${y},${x}): ${p.y}`);
     }
   }
 
