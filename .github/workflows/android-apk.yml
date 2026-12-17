@@ -1,18 +1,34 @@
-name: Build Android APK
+name: Android APK Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
   workflow_dispatch:
+    inputs:
+      build_variant:
+        description: 'Variante de APK a compilar'
+        required: true
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release
+          - both
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
-    name: Build Poleana Lecumberri Debug APK
+    name: Build Poleana Lecumberri APK
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -34,21 +50,48 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build web bundle & sync Android assets
+      - name: TypeScript check
+        run: bun run lint
+
+      - name: Build web assets & sync Capacitor Android
         run: bun run build && bunx cap sync android
 
       - name: Grant Gradle Wrapper execute permission
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK with Gradle
-        run: cd android && ./gradlew assembleDebug
+      - name: Build Debug APK
+        if: ${{ inputs.build_variant == 'debug' || inputs.build_variant == 'both' || github.event_name != 'workflow_dispatch' }}
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
 
-      - name: Upload APK artifact
+      - name: Build Unsigned Release APK
+        if: ${{ inputs.build_variant == 'release' || inputs.build_variant == 'both' }}
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Upload Debug APK artifact
+        if: ${{ inputs.build_variant == 'debug' || inputs.build_variant == 'both' || github.event_name != 'workflow_dispatch' }}
         uses: actions/upload-artifact@v4
         with:
           name: poleana-lecumberri-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Release APK artifact
+        if: ${{ inputs.build_variant == 'release' || inputs.build_variant == 'both' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: poleana-lecumberri-release-unsigned-apk
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 30
           if-no-files-found: error
