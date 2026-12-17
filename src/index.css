@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Barlow Condensed', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --pn-bg: #0B111A;
+    --pn-surface: #111926;
+    --pn-surface-alt: #162336;
+    --pn-border: #2C3A4E;
+    --pn-accent: #38BDF8;
+    --pn-accent-strong: #0284C7;
+    --pn-accent-contrast: #08121E;
+    --pn-text: #F1EDE4;
+    --pn-muted: #9AA3B0;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--pn-bg);
+    color: var(--pn-text);
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Tactile Palacio Negro surface textures (100% offline procedural CSS/SVG patterns) */
+.pn-tex-stone {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    radial-gradient(rgba(0, 0, 0, 0.35) 1.2px, transparent 1.2px);
+  background-size: 16px 16px, 22px 22px;
+  background-position: 0 0, 7px 11px;
+}
+
+.pn-tex-iron {
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.032) 0px,
+      rgba(255, 255, 255, 0.032) 1px,
+      transparent 1px,
+      transparent 6px
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgba(0, 0, 0, 0.28) 0px,
+      rgba(0, 0, 0, 0.28) 1px,
+      transparent 1px,
+      transparent 12px
+    );
+}
+
+.pn-tex-wood {
+  background-image:
+    repeating-linear-gradient(
+      92deg,
+      rgba(217, 119, 6, 0.045) 0px,
+      rgba(217, 119, 6, 0.045) 2px,
+      transparent 2px,
+      transparent 11px,
+      rgba(0, 0, 0, 0.22) 11px,
+      rgba(0, 0, 0, 0.22) 13px,
+      transparent 13px,
+      transparent 26px
+    ),
+    linear-gradient(180deg, rgba(255, 237, 213, 0.025) 0%, rgba(0, 0, 0, 0.16) 100%);
+}
+
+.pn-tex-felt {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.028) 0px,
+      rgba(255, 255, 255, 0.028) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.24) 0px,
+      rgba(0, 0, 0, 0.24) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+}
+
+.pn-tex-blueprint {
+  background-image:
+    linear-gradient(rgba(125, 211, 252, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, 0.065) 1px, transparent 1px),
+    linear-gradient(rgba(125, 211, 252, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, 0.028) 1px, transparent 1px);
+  background-size: 32px 32px, 32px 32px, 8px 8px, 8px 8px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.touch-board {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.safe-top {
+  padding-top: max(env(safe-area-inset-top), 0.35rem);
+}
+
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.35rem);
+}
+
+.safe-x {
+  padding-left: max(env(safe-area-inset-left), 0.4rem);
+  padding-right: max(env(safe-area-inset-right), 0.4rem);
+}
+
+@keyframes dice-tumble-a {
+  0% { transform: rotate(-10deg) translateY(0) scale(1); }
+  25% { transform: rotate(16deg) translateY(-5px) scale(1.07); }
+  50% { transform: rotate(-18deg) translateY(2px) scale(0.96); }
+  75% { transform: rotate(12deg) translateY(-3px) scale(1.04); }
+  100% { transform: rotate(-8deg) translateY(0) scale(1); }
+}
+
+@keyframes dice-tumble-b {
+  0% { transform: rotate(10deg) translateY(0) scale(1); }
+  25% { transform: rotate(-16deg) translateY(-3px) scale(1.05); }
+  50% { transform: rotate(18deg) translateY(2px) scale(0.95); }
+  75% { transform: rotate(-12deg) translateY(-5px) scale(1.07); }
+  100% { transform: rotate(8deg) translateY(0) scale(1); }
+}
+
+.animate-dice-a {
+  animation: dice-tumble-a 0.3s ease-in-out infinite;
+}
+
+.animate-dice-b {
+  animation: dice-tumble-b 0.3s ease-in-out infinite;
+}
+
+.slim-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.slim-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.slim-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+  border-radius: 9999px;
+}
