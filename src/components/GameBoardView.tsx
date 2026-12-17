@@ -73,14 +73,14 @@ interface GameBoardViewProps {
   }) => void;
 }
 
-const INTERFACE_BG_URL = '/assets/lecumberri-board-daniel.jpg'; // imagen de Daniel bajo la malla
+const INTERFACE_BG_URL = '/assets/lecumberri-board-clean.jpg';
 
 // Tight compound crop maximizing Lecumberri courtyard surface without clipping corner towers/jails
 const SCENE_CROP = {
-  x: 70,
-  y: 96,
-  w: 1204,
-  h: 600,
+  x: 266,
+  y: 74,
+  w: 812,
+  h: 602,
 };
 
 const SquadPrefix: Record<string, string> = {
@@ -453,9 +453,9 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
             return;
           }
 
-          if (resolution.movedToken.reachedMeta) {
+          if (resolution.movedToken.reachedLibertad) {
             soundEngine.playCantonSafe();
-            renderer.triggerCallout(destPt.x, destPt.y, s.metaBadge, '#22C55E');
+            renderer.triggerCallout(destPt.x, destPt.y, s.libertadBadge, '#22C55E');
           }
 
           if (
@@ -474,7 +474,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
         },
       });
     },
-    [s.arrestBadge, s.captureBadge, s.metaBadge, scheduleTimeout]
+    [s.arrestBadge, s.captureBadge, s.libertadBadge, scheduleTimeout]
   );
 
   const handleRollDice = useCallback(() => {
@@ -756,7 +756,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
     if (tok.location === 'CELDA') return s.cellShort;
     if (tok.location === 'ALT_LANE') return s.altSafeShort;
     if (tok.location === 'TRACK') return s.trackShort;
-    if (tok.location === 'CASA') return s.casaShort;
+    if (tok.location === 'CANTON') return s.cantonShort;
     return s.freeShort;
   };
 
@@ -793,7 +793,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
     }
     if (m.isPoliceMove && m.willCaptureTokenIds.length > 0) return `${action} · ${s.arrestBadge}`;
     if (m.willCaptureTokenIds.length > 0) return `${action} · ${s.captureBadge}`;
-    if (m.willReachMeta) return `${action} · ${s.metaBadge}`;
+    if (m.willReachLibertad) return `${action} · ${s.libertadBadge}`;
     return action;
   };
 
@@ -957,7 +957,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
             {gameState.players.map((p, idx) => {
               const pal = COLOR_PALETTE[p.color];
               const isActive = idx === gameState.currentPlayerIdx;
-              const freeCount = p.tokens.filter((t) => !t.isPolice && t.location === 'META').length;
+              const freeCount = p.tokens.filter((t) => !t.isPolice && t.location === 'LIBERTAD').length;
               return (
                 <div
                   key={p.id}
@@ -1187,8 +1187,8 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                   const trackCount = p.tokens.filter(
                     (t) => !t.isPolice && (t.location === 'TRACK' || t.location === 'ALT_LANE')
                   ).length;
-                  const casaCount = p.tokens.filter((t) => !t.isPolice && t.location === 'CASA').length;
-                  const freeCount = p.tokens.filter((t) => !t.isPolice && t.location === 'META').length;
+                  const cantonCount = p.tokens.filter((t) => !t.isPolice && t.location === 'CANTON').length;
+                  const freeCount = p.tokens.filter((t) => !t.isPolice && t.location === 'LIBERTAD').length;
 
                   return (
                     <div
@@ -1235,8 +1235,8 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                         <div className="rounded bg-[#070B11]/75 py-0.5 text-[#38BDF8]" title={s.onTrack}>
                           {trackCount}
                         </div>
-                        <div className="rounded bg-[#070B11]/75 py-0.5 text-[#FBBF24]" title={s.inCasa}>
-                          {casaCount}
+                        <div className="rounded bg-[#070B11]/75 py-0.5 text-[#FBBF24]" title={s.inCanton}>
+                          {cantonCount}
                         </div>
                         <div
                           className="rounded bg-[#070B11]/75 py-0.5 font-bold text-[#22C55E]"
@@ -1267,7 +1267,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
               <div className="mt-1 grid grid-cols-4 gap-1 text-center text-[8px] font-semibold text-[#64748B]">
                 <span className="truncate">{s.cellShort}</span>
                 <span className="truncate">{s.trackShort}</span>
-                <span className="truncate">{s.casaShort}</span>
+                <span className="truncate">{s.cantonShort}</span>
                 <span className="truncate">{s.freeShort}</span>
               </div>
             </div>
@@ -1331,7 +1331,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                     className={`${texClass} pointer-events-none absolute flex items-center justify-center rounded-xl border px-4 shadow-lg`}
                     style={{
                       left: 520,
-                      top: 96,
+                      top: 82,
                       width: 304,
                       height: 46,
                       borderColor: `${theme.accent}B3`,
@@ -1548,7 +1548,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                             </span>
                             {tok.codeName}
                           </span>
-                          {tok.location === 'META' && (
+                          {tok.location === 'LIBERTAD' && (
                             <Check className="w-3 h-3 text-[#22C55E] shrink-0" />
                           )}
                         </button>
@@ -1565,7 +1565,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                         className={`min-h-[34px] w-full truncate rounded-lg border px-2 py-1 text-left text-[11px] font-bold transition-colors cursor-pointer ${
                           m.willCaptureTokenIds.length > 0
                             ? 'border-[#EF4444] bg-[#EF4444]/20 text-[#FCA5A5] hover:bg-[#EF4444]/32'
-                            : m.willReachMeta
+                            : m.willReachLibertad
                               ? 'border-[#22C55E] bg-[#22C55E]/20 text-[#86EFAC] hover:bg-[#22C55E]/32'
                               : 'border-[#38BDF8]/65 bg-[#1B3352] text-[#E0F2FE] hover:bg-[#23436B]'
                         }`}
@@ -1766,7 +1766,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                     <span className="font-semibold text-[#F1EDE4]">{p.name}</span>
                   </div>
                   <div className="font-mono-tabular text-xs text-[#9AA3B0]">
-                    {p.tokens.filter((t) => !t.isPolice && t.location === 'META').length}/4 · {p.captures}{' '}
+                    {p.tokens.filter((t) => !t.isPolice && t.location === 'LIBERTAD').length}/4 · {p.captures}{' '}
                     {s.captures}
                   </div>
                 </div>

@@ -1,8 +1,5 @@
 # PLAN DE RECONCILIACIÓN Y CORRECCIÓN — POLEANA: LECUMBERRI 2.5D
 
-> ⚠️ **SUPERADO el 2026-12-17:** el mapeo vigente es `COORDENADAS-Y-RUTA-POLEANA.md` (dictado por Daniel). Donde este documento contradiga ese mapeo —liberación, corredor de Cantón, pasos morados, zonas seguras sin desplazamiento— manda el mapeo. Léelo antes de tocar el tablero.
-
-
 **Fecha de reconstrucción, revisión y ajuste contrastado:** 2026-12-16  
 **Alcance:** Especificación normativa definitiva, auditoría técnica contrastada contra el proyecto real (`Poleana-2.5D`) y plan de corrección por fases, sin modificar código, escenas, pruebas, geometría, renderizado, interfaz, recursos ni otros documentos.  
 **Nota documental y niveles de trazabilidad:** En el repositorio inspeccionado (`/app/applet`), los tres documentos de arquitectura existen en español (`docs/ARQUITECTURA.md`, `docs/MIGRACION_GODOT_4_8.md` y `docs/REGISTRO_CAMBIOS.md`) y `AUDITORIA_POLEANA_COMPLETA.md` no está presente en disco. Para evitar confusiones, todo hallazgo de este documento distingue entre: *(a) confirmado por el creador* (reglamento maestro), *(b) verificado geométricamente* (`boardGeometry.ts`), *(c) verificado por inspección estática del código* (`rulesEngine.ts`, `canvasRenderer.ts`, `turnSystem.ts`, `poleanaAudit.test.ts`, `docs/*`), *(d) pendiente de decisión del creador* (`10` ítems en Sección 5.2) y *(e) pendiente de validación técnica / ejecución de pruebas* (**no se ejecutaron pruebas, simulaciones ni compilación** en esta fase estrictamente documental).  

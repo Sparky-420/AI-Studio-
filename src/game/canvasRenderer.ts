@@ -549,7 +549,6 @@ export class LecumberriCanvasRenderer {
     }
 
     this.drawBoardTextureOverlay(ctx);
-    this.drawArtworkCorrections(ctx);
     this.drawTurnIndicators(ctx, state);
     if (showCoordinates) {
       this.drawCoordinateMatrixOverlay(ctx);
@@ -562,62 +561,6 @@ export class LecumberriCanvasRenderer {
     this.drawAmbientMotes(ctx);
     this.drawParticlesAndCallouts(ctx);
 
-    ctx.restore();
-  }
-
-
-  /**
-   * La imagen de Daniel va sembrada bajo la malla; esta capa corrige lo que el
-   * arte trae mal según COORDENADAS-Y-RUTA-POLEANA.md: tapa las 4 escaleras
-   * moradas inventadas (no son garitas ni entradas/salidas) y el peón quemado,
-   * y dibuja las 4 zonas seguras 1..7 completas (2..6 desplazadas media casilla),
-   * que en el arte faltan a izquierda y derecha.
-   */
-  private drawArtworkCorrections(ctx: CanvasRenderingContext2D) {
-    ctx.save();
-    // Parches de patio sobre las escaleras moradas (centros geométricos Y,X)
-    const stairPatches: Array<[number, number]> = [
-      [5.3, 5.6],
-      [5.3, 10.6],
-      [10.2, 4.9],
-      [10.2, 11.3],
-    ];
-    for (const [cy, cx] of stairPatches) {
-      this.drawGridQuadYX(ctx, cy - 0.85, cx - 0.85, cy + 0.85, cx + 0.85);
-      ctx.fillStyle = 'rgba(122, 106, 88, 0.97)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(60, 50, 40, 0.55)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-    }
-    // Peón quemado sobre la casilla 3 verde (fila1,col7): casilla verde con su 3
-    this.drawGridQuadYX(ctx, 0.04, 6.04, 0.96, 6.96);
-    ctx.fillStyle = COLOR_PALETTE.green.hex;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-    ctx.stroke();
-    const p3 = geometricToScreen(0.5, 6.5);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 15px "JetBrains Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('3', p3.x, p3.y);
-    // Zonas seguras completas en piedra clara con su número
-    for (const lane of Object.values(ALT_SAFE_LANES)) {
-      lane.centersYX.forEach((c, slot) => {
-        this.drawGridQuadYX(ctx, c.y - 0.46, c.x - 0.46, c.y + 0.46, c.x + 0.46);
-        ctx.fillStyle = 'rgba(232, 220, 195, 0.96)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(70, 58, 44, 0.8)';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-        const pt = geometricToScreen(c.y, c.x);
-        const depth = 0.82 + (c.y / 16) * 0.3;
-        ctx.fillStyle = '#2A2118';
-        ctx.font = `800 ${(15 * depth).toFixed(1)}px "JetBrains Mono", monospace`;
-        ctx.fillText(String(slot + 1), pt.x, pt.y);
-      });
-    }
     ctx.restore();
   }
 
@@ -747,7 +690,7 @@ export class LecumberriCanvasRenderer {
 
   /**
    * Projects the 16x16 (Y, X) logical matrix, 0.5 subdivisions, axis indices, team zones,
-   * zonas seguras 1..7 desplazadas y casas 1..7 onto the 2.5D board surface.
+   * safe inner lanes (1..7), Cantón approaches, and purple Libertad stairs onto the 2.5D board surface.
    */
   private drawCoordinateMatrixOverlay(ctx: CanvasRenderingContext2D) {
     ctx.save();
@@ -845,11 +788,7 @@ export class LecumberriCanvasRenderer {
     for (const lane of Object.values(ALT_SAFE_LANES)) {
       const bif = getCoordYXForTrackIndex(lane.bifurcationTrackIdx);
       const conv = getCoordYXForTrackIndex(lane.convergenceTrackIdx);
-      const pts = [
-        gridToScreen(bif.y, bif.x),
-        ...lane.centersYX.map((c) => geometricToScreen(c.y, c.x)),
-        gridToScreen(conv.y, conv.x),
-      ];
+      const pts = [bif, ...lane.coordsYX, conv].map((c) => gridToScreen(c.y, c.x));
       ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
       ctx.lineWidth = 1.6;
       ctx.setLineDash([3, 2.5]);
@@ -859,13 +798,13 @@ export class LecumberriCanvasRenderer {
       ctx.setLineDash([]);
     }
 
-    // 5. Casa de cada equipo: desde su 9 propio por su zigzag 1..7 (meta al brincar del 7)
+    // 5. Team Cantón approaches from convergence '4' to purple Libertad stairs
     for (const seat of Object.values(SEAT_GEOMETRIES)) {
       const pal = COLOR_PALETTE[seat.color];
-      const entry = getCoordYXForTrackIndex(seat.casaEntryIndex);
+      const entry = getCoordYXForTrackIndex(seat.cantonEntryIndex);
       const pts = [
         gridToScreen(entry.y, entry.x),
-        ...seat.casaCoords.map((gp) => gridToScreen(gp.y, gp.x)),
+        ...seat.cantonCoords.map((gp) => gridToScreen(gp.y, gp.x)),
       ];
       ctx.strokeStyle = `${pal.hex}99`;
       ctx.lineWidth = 1.8;
@@ -876,22 +815,36 @@ export class LecumberriCanvasRenderer {
 
     // 6. Cell-level labels & (Y,X) coordinates centered on active ROWS[y][x] cells
     const salidaSet = new Set(Object.values(SEAT_GEOMETRIES).map((s) => s.salidaIndex));
-    const casaEntrySet = new Set(Object.values(SEAT_GEOMETRIES).map((s) => s.casaEntryIndex));
+    const cantonEntrySet = new Set(Object.values(SEAT_GEOMETRIES).map((s) => s.cantonEntryIndex));
 
     for (let y = 0; y < GRID_COUNT; y++) {
       for (let x = 0; x < GRID_COUNT; x++) {
         const cell = ROWS[y][x];
         if (cell.kind === 'COURTYARD') continue;
 
-        const c = geometricToScreen(cell.centerY, cell.centerX); // centro real (desplazado en zona segura 2..6)
+        const c = gridToScreen(y, x);
         const depthScale = 0.88 + (y / 16) * 0.16;
 
         // Subtle perspective frame per logical cell type
-        if (cell.kind === 'ALT_SAFE_LANE') {
+        if (cell.kind === 'STAIR_LIBERTAD') {
+          this.drawGridQuadYX(ctx, y + 0.06, x + 0.06, y + 0.94, x + 0.94);
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.24)';
+          ctx.fill();
+          ctx.strokeStyle = '#C084FC';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        } else if (cell.kind === 'ALT_SAFE_LANE') {
           this.drawGridQuadYX(ctx, y + 0.08, x + 0.08, y + 0.92, x + 0.92);
           ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
           ctx.fill();
           ctx.strokeStyle = 'rgba(52, 211, 153, 0.6)';
+          ctx.lineWidth = 1.05;
+          ctx.stroke();
+        } else if (cell.kind === 'CANTON_LANE' && cell.color) {
+          this.drawGridQuadYX(ctx, y + 0.08, x + 0.08, y + 0.92, x + 0.92);
+          ctx.fillStyle = `${COLOR_PALETTE[cell.color].hex}22`;
+          ctx.fill();
+          ctx.strokeStyle = `${COLOR_PALETTE[cell.color].hex}88`;
           ctx.lineWidth = 1.05;
           ctx.stroke();
         } else if (cell.kind === 'BASE_CELL' && cell.color) {
@@ -902,8 +855,8 @@ export class LecumberriCanvasRenderer {
         } else if (cell.kind === 'PERIMETER') {
           const isSalida = cell.trackIndex !== null && salidaSet.has(cell.trackIndex);
           const isBif = cell.trackIndex !== null && BIFURCATION_BY_TRACK[cell.trackIndex] !== undefined;
-          const isCasaEntry = cell.trackIndex !== null && casaEntrySet.has(cell.trackIndex);
-          if (isSalida || isBif || isCasaEntry || cell.color) {
+          const isCantonEntry = cell.trackIndex !== null && cantonEntrySet.has(cell.trackIndex);
+          if (isSalida || isBif || isCantonEntry || cell.color) {
             this.drawGridQuadYX(ctx, y + 0.06, x + 0.06, y + 0.94, x + 0.94);
             ctx.strokeStyle = cell.color
               ? `${COLOR_PALETTE[cell.color].hex}B8`
@@ -916,15 +869,22 @@ export class LecumberriCanvasRenderer {
         }
 
         // Cell label + micro (y,x) text with clean dark halo for high legibility
-        const mainText = cell.kind === 'ALT_SAFE_LANE' ? `S${cell.label}` : cell.label;
+        const mainText =
+          cell.kind === 'ALT_SAFE_LANE'
+            ? `S${cell.label}`
+            : cell.kind === 'CANTON_LANE'
+              ? 'C'
+              : cell.label;
         const coordText = `${y},${x}`;
 
         const mainColor =
-          cell.kind === 'ALT_SAFE_LANE'
-            ? '#6EE7B7'
-            : cell.color
-              ? COLOR_PALETTE[cell.color].hex
-              : '#F1EDE4';
+          cell.kind === 'STAIR_LIBERTAD'
+            ? '#E9D5FF'
+            : cell.kind === 'ALT_SAFE_LANE'
+              ? '#6EE7B7'
+              : cell.color
+                ? COLOR_PALETTE[cell.color].hex
+                : '#F1EDE4';
 
         ctx.strokeStyle = 'rgba(7, 11, 17, 0.9)';
         ctx.lineWidth = 2.4;
@@ -1061,7 +1021,7 @@ export class LecumberriCanvasRenderer {
         ctx.lineWidth = 1.6;
         ctx.stroke();
 
-        const c = geometricToScreen(cell.centerY, cell.centerX); // centro real (desplazado en zona segura 2..6)
+        const c = gridToScreen(y, x);
         const info = `(${y},${x}) · c(${cell.centerY.toFixed(1)},${cell.centerX.toFixed(1)}) · ${cell.id}${cell.label ? ` [${cell.label}]` : ''}`;
         ctx.font = '700 9.5px "JetBrains Mono", monospace';
         const tw = ctx.measureText(info).width + 14;
@@ -1216,7 +1176,7 @@ export class LecumberriCanvasRenderer {
       const isCap = m.willCaptureTokenIds.length > 0;
       const ring = isCap
         ? '#EF4444'
-        : m.willReachMeta
+        : m.willReachLibertad
           ? '#22C55E'
           : m.toAltLane
             ? '#FACC15'

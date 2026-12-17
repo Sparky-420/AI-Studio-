@@ -1,13 +1,5 @@
 # Registro de Cambios — Corrección Integral de Poleana: Lecumberri 2.5D
 
-## 2026-12-17 — Mapeo autoritativo de Daniel aplicado a todo el repo
-- Nuevo `COORDENADAS-Y-RUTA-POLEANA.md` + `AGENTS.md`: lectura obligatoria antes de tocar tablero/reglas.
-- Liberación: suma 6 → X propia; 6+3 → casilla 3 de color; 6+6 → torre en X o un reo a la casilla 6.
-- Zonas seguras 2–6 desplazadas media casilla en las 4 zonas; base verde 5/6 corregida.
-- Sin corredor de Cantón ni pasos morados; casa zigzag 1–7 desde el 9 propio y meta brincando del 7.
-- Ruta A segura / ruta B recta elegibles en cada divergencia 14; nunca entrar a la propia zona segura.
-
-
 ## Resumen de Correcciones Estructurales
 
 1. **Distribución de las Cuatro Cárceles en el Recinto Central (`boardGeometry.ts`, `characterPresentation.ts`, `canvasRenderer.ts`)**:

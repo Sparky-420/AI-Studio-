@@ -49,8 +49,8 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, lang, onClose }) =
             </h3>
             <p>
               {isEs
-                ? 'Saca tus 4 reos de la celda, recorre el perímetro en sentido antihorario desde tu X y, al llegar a tu 9, brinca a tu casa (zigzag 1–7 de tu esquina); del 7 brincas a la meta. Gana quien meta sus 4 reos. Nunca entras a tu propia zona segura.'
-                : 'Break your 4 inmates out, race counter-clockwise from your X, and at your own 9 jump into your home zigzag (1–7); from the 7 you jump to the goal. First to get all 4 in wins. You never enter your own safe lane.'}
+                ? 'Saca tus 4 fichas de la Celda, recorre las 60 casillas de la Vía Ancha en sentido antihorario e introduce las 4 por tu acceso al Cantón hasta la escalera morada de Libertad antes que tus rivales.'
+                : 'Break all 4 tokens out of your Cell, race counter-clockwise around the 60 perimeter tiles, and guide every token up your Cantón staircase to Freedom first.'}
             </p>
           </section>
 
@@ -60,8 +60,8 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, lang, onClose }) =
             </h3>
             <p>
               {isEs
-                ? 'No basta un 6 aislado: suma 6 (1+5, 2+4, 3+3) saca 1 reo a tu X; 6+3 saca 1 reo directo a tu casilla 3; 6+6 saca 2 reos en torre en tu X quemando los dados, o 1 solo reo directo a tu casilla 6, además de repetir tiro.'
-                : 'A lone 6 does not release: sum 6 (1+5, 2+4, 3+3) puts 1 inmate on your X; 6+3 puts 1 directly on your tile 3; 6+6 puts 2 as a tower on your X burning both dice, or 1 directly on your tile 6, plus a bonus roll.'}
+                ? 'No basta sacar un 6 aislado: solo liberan fichas estas combinaciones exactas: suma 6 (1+5, 2+4, 3+3) coloca 1 ficha en tu Salida (casilla 9); 6+3 coloca 1 ficha directamente en la casilla +3; y 6+6 saca 2 fichas formando torre en Salida o 1 ficha directa a tu casilla X (+6), además de repetir tiro.'
+                : 'A single 6 alone does not release a token: valid breakouts require sum 6 (1+5, 2+4, 3+3) to your Exit (tile 9), 6+3 directly to +3, or 6+6 to place 2 tokens as a tower on your Exit or 1 token directly to colored X (+6) with a bonus roll.'}
             </p>
           </section>
 
@@ -78,12 +78,12 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, lang, onClose }) =
 
           <section className="space-y-1.5">
             <h3 className="font-display text-lg font-bold text-[#38BDF8]">
-              {isEs ? '4. Torres, Ruta Segura o Recta, Casa y Meta' : '4. Towers, Safe-or-Straight Choice, Home & Goal'}
+              {isEs ? '4. Torres, Ruta Segura 1–7 y Entrada Exacta' : '4. Towers, Inner Safe Bridges 1–7 & Exact Finish'}
             </h3>
             <p>
               {isEs
-                ? 'Dos reos propios en la misma casilla del perímetro forman torre inmune que bloquea el paso; pueden avanzar juntos o separarse. En cada casilla 14 eliges según tu estrategia: desviarte por la zona segura 1–7 (3 pasos más, sin que te coman) o irte derecho por el perímetro, más corto pero expuesto. En tu casa va un solo reo por casilla, sin brincar; llegar a la meta desde el 7 exige tiro exacto. Pares repiten tiro; 3 pares seguidos te apaña.'
-                : 'Two friendly inmates on one perimeter tile form an immune tower blocking passage; they may move together or split. At each 14 you choose by strategy: detour through the 1–7 safe lane (3 steps longer, capture-proof) or go straight around the perimeter, shorter but exposed. One inmate per home tile, no jumping over; reaching the goal from the 7 needs an exact roll. Doubles roll again; three in a row locks you up.'}
+                ? 'Dos fichas propias en la misma casilla de Pista o Cantón forman una Torre inmune a capturas que bloquea el paso a todos; pueden avanzar juntas o separarse. Desde la casilla 14 previa a cada puente puedes desviarte por la Ruta Segura interior (1–7) con fichas sueltas. Sacar pares repite tiro, pero 3 pares seguidos te apaña; entrar a Libertad exige tiro exacto.'
+                : 'Two friendly tokens on a track or Cantón square form an invincible Tower blocking all movement behind them; they may move together or split. Single tokens may take the inner 1–7 safe bridges at each 14-junction. Three consecutive doubles lock up a token; entering Freedom requires an exact roll.'}
             </p>
           </section>
 
