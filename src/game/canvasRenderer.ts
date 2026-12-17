@@ -549,7 +549,8 @@ export class LecumberriCanvasRenderer {
     }
 
     this.drawBoardTextureOverlay(ctx);
-    this.drawArtworkCorrections(ctx);
+    if (this.activeTheme.boardSkin === 'navidad') this.drawCodeBoardNavidad(ctx);
+    else this.drawArtworkCorrections(ctx);
     this.drawTurnIndicators(ctx, state);
     if (showCoordinates) {
       this.drawCoordinateMatrixOverlay(ctx);
@@ -573,6 +574,129 @@ export class LecumberriCanvasRenderer {
    * y dibuja las 4 zonas seguras 1..7 completas (2..6 desplazadas media casilla),
    * que en el arte faltan a izquierda y derecha.
    */
+
+  /**
+   * Skin Navidad 100% código: el mapa lo dibuja el motor desde ROWS y
+   * ALT_SAFE_LANES (COORDENADAS-Y-RUTA-POLEANA.md), exacto casilla por casilla.
+   * La imagen solo aporta el ambiente; ninguna casilla viene del arte.
+   */
+  private drawCodeBoardNavidad(ctx: CanvasRenderingContext2D) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // Patio oscuro sobre el tablero del arte
+    this.drawGridQuadYX(ctx, 0, 0, 16, 16);
+    const c0 = geometricToScreen(0, 8);
+    const c1 = geometricToScreen(16, 8);
+    const grad = ctx.createLinearGradient(c0.x, c0.y, c1.x, c1.y);
+    grad.addColorStop(0, '#3A4258');
+    grad.addColorStop(0.55, '#4A4A55');
+    grad.addColorStop(1, '#5A5148');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    // Casillas del perímetro y casas desde la matriz
+    for (const row of ROWS) {
+      for (const cell of row) {
+        if (cell.kind === 'COURTYARD' || cell.kind === 'ALT_SAFE_LANE') continue;
+        this.drawGridQuadYX(ctx, cell.y + 0.03, cell.x + 0.03, cell.y + 0.97, cell.x + 0.97);
+        if (cell.color) {
+          ctx.fillStyle = COLOR_PALETTE[cell.color].hex;
+        } else {
+          const g = ctx.createLinearGradient(0, geometricToScreen(cell.y, cell.x).y, 0, geometricToScreen(cell.y + 1, cell.x).y);
+          g.addColorStop(0, '#EFE6D2');
+          g.addColorStop(1, '#D8C9A8');
+          ctx.fillStyle = g;
+        }
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(60,48,36,0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        const pt = geometricToScreen(cell.y + 0.5, cell.x + 0.5);
+        const depth = 0.8 + (cell.y / 16) * 0.35;
+        ctx.fillStyle = cell.color ? '#FFFFFF' : '#2A2118';
+        ctx.font = `800 ${(16 * depth).toFixed(1)}px Georgia, serif`;
+        ctx.fillText(cell.label, pt.x, pt.y);
+      }
+    }
+    // Zonas seguras 1..7 completas, 2..6 desplazadas media casilla
+    for (const lane of Object.values(ALT_SAFE_LANES)) {
+      lane.centersYX.forEach((c, slot) => {
+        this.drawGridQuadYX(ctx, c.y - 0.47, c.x - 0.47, c.y + 0.47, c.x + 0.47);
+        const g = ctx.createLinearGradient(0, geometricToScreen(c.y - 0.5, c.x).y, 0, geometricToScreen(c.y + 0.5, c.x).y);
+        g.addColorStop(0, '#F2EAD8');
+        g.addColorStop(1, '#DCCBA9');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(60,48,36,0.9)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        const pt = geometricToScreen(c.y, c.x);
+        const depth = 0.8 + (c.y / 16) * 0.35;
+        ctx.fillStyle = '#2A2118';
+        ctx.font = `800 ${(16 * depth).toFixed(1)}px Georgia, serif`;
+        ctx.fillText(String(slot + 1), pt.x, pt.y);
+      });
+    }
+    // Árbol de Navidad en el patio central
+    const base = geometricToScreen(9.2, 8);
+    const top = geometricToScreen(5.6, 8);
+    const wBase = 95;
+    for (let i = 0; i < 4; i++) {
+      const yTop = top.y + (base.y - top.y) * (i / 4);
+      const yBot = top.y + (base.y - top.y) * ((i + 1.35) / 4);
+      const w = wBase * (0.32 + i * 0.24);
+      ctx.beginPath();
+      ctx.moveTo(base.x, yTop);
+      ctx.lineTo(base.x - w / 2, yBot);
+      ctx.lineTo(base.x + w / 2, yBot);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 ? '#14532D' : '#166534';
+      ctx.fill();
+    }
+    const bulbColors = ['#FACC15', '#EF4444', '#38BDF8', '#F472B6', '#FFFFFF'];
+    for (let i = 0; i < 46; i++) {
+      const t = (i * 0.618) % 1;
+      const y = top.y + (base.y - top.y) * t;
+      const w = wBase * (0.16 + t * 0.42);
+      const x = base.x + Math.sin(i * 2.7) * w * 0.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = bulbColors[i % bulbColors.length];
+      ctx.shadowColor = bulbColors[i % bulbColors.length];
+      ctx.shadowBlur = 7;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.beginPath();
+    ctx.arc(base.x, top.y - 4, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#FDE68A';
+    ctx.shadowColor = '#FACC15';
+    ctx.shadowBlur = 14;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    // Luces de colores bordeando el tablero
+    let li = 0;
+    for (let k = 0; k <= 16; k += 0.5) {
+      for (const [yy, xx] of [[0, k], [16, k], [k, 0], [k, 16]] as Array<[number, number]>) {
+        const pt = geometricToScreen(yy, xx);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = bulbColors[li++ % bulbColors.length];
+        ctx.fill();
+      }
+    }
+    // Nieve cayendo
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 130; i++) {
+      const x = ((i * 173.3 + this.time * (14 + (i % 5) * 6)) % INTERFACE_W);
+      const y = ((i * 97.7 + this.time * (26 + (i % 7) * 7)) % INTERFACE_H);
+      ctx.beginPath();
+      ctx.arc(x, y, 1 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private drawArtworkCorrections(ctx: CanvasRenderingContext2D) {
     ctx.save();
     // Parches de patio sobre las escaleras moradas (centros geométricos Y,X)
