@@ -44,6 +44,8 @@ export interface PalacioTextureDef {
 }
 
 export interface ResolvedPalacioTheme {
+  boardSkin: string;
+  boardSkinUrl: string;
   paletteId: PalacioPaletteId;
   textureId: PalacioTextureId;
   pawnFinish: PawnFinishId;
@@ -63,7 +65,13 @@ export interface ResolvedPalacioTheme {
   texture: PalacioTextureDef;
 }
 
+export const BOARD_SKINS: Record<string, { url: string; nameEs: string; nameEn: string }> = {
+  clasico: { url: '/assets/lecumberri-board-daniel.jpg', nameEs: 'Clásico 1950', nameEn: 'Classic 1950' },
+  navidad: { url: '/assets/lecumberri-board-navidad.jpg', nameEs: 'Navidad', nameEn: 'Christmas' },
+};
+
 export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
+  boardSkin: 'clasico',
   paletteId: 'palacio_noche',
   textureId: 'stone',
   pawnFinish: 'classic',
@@ -306,6 +314,8 @@ export function resolvePalacioTheme(settings?: Partial<ThemeSettings>): Resolved
   if (merged.paletteId !== 'custom') {
     const pal = PALACIO_PALETTES[merged.paletteId] || PALACIO_PALETTES.palacio_noche;
     return {
+      boardSkin: merged.boardSkin,
+      boardSkinUrl: (BOARD_SKINS[merged.boardSkin] || BOARD_SKINS.clasico).url,
       paletteId: pal.id,
       textureId: texture.id,
       pawnFinish: merged.pawnFinish,
@@ -335,6 +345,8 @@ export function resolvePalacioTheme(settings?: Partial<ThemeSettings>): Resolved
   const tintAlpha = Math.max(0, Math.min(0.32, (boardTintStrength / 100) * 0.32));
 
   return {
+    boardSkin: merged.boardSkin,
+    boardSkinUrl: (BOARD_SKINS[merged.boardSkin] || BOARD_SKINS.clasico).url,
     paletteId: 'custom',
     textureId: texture.id,
     pawnFinish: merged.pawnFinish,

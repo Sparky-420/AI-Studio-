@@ -2,6 +2,7 @@ import { Check, Languages, Palette, RotateCcw, SlidersHorizontal, Sparkles, Volu
 import React from 'react';
 import { STRINGS } from '../game/i18n';
 import {
+  BOARD_SKINS,
   DEFAULT_THEME_SETTINGS,
   PALACIO_PALETTES,
   PALACIO_TEXTURES,
@@ -187,7 +188,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   style={{ borderColor: resolved.border }}
                 >
                   <img
-                    src="/assets/lecumberri-board-clean.jpg"
+                    src={resolved.boardSkinUrl}
                     alt=""
                     draggable={false}
                     className="h-full w-full object-cover"
@@ -232,6 +233,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Skin del tablero */}
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: resolved.muted }}>
+              <Sparkles className="w-3.5 h-3.5" style={{ color: resolved.accent }} />
+              <span>{isEs ? 'Skin del tablero' : 'Board skin'}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {Object.entries(BOARD_SKINS).map(([skinId, skin]) => {
+                const isSelected = (themeSettings.boardSkin || 'clasico') === skinId;
+                return (
+                  <button
+                    key={skinId}
+                    type="button"
+                    onClick={() => onUpdateTheme({ ...themeSettings, boardSkin: skinId as ThemeSettings['boardSkin'] })}
+                    className="overflow-hidden rounded-lg border text-left"
+                    style={{ borderColor: isSelected ? resolved.accent : resolved.border, borderWidth: isSelected ? 2 : 1 }}
+                  >
+                    <img src={skin.url} alt="" draggable={false} className="h-20 w-full object-cover" />
+                    <div className="flex items-center justify-between px-2.5 py-1.5 text-xs font-bold" style={{ backgroundColor: resolved.surface, color: resolved.text }}>
+                      <span>{isEs ? skin.nameEs : skin.nameEn}</span>
+                      {isSelected && <Check className="w-3.5 h-3.5" style={{ color: resolved.accent }} />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           {/* 1. Palacio Negro Color Palettes */}
           <section className="space-y-2.5">
