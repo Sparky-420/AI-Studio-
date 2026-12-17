@@ -15,22 +15,28 @@ export const INTERFACE_H = 756;
 export const BOARD_SIZE = 1000;
 export const GRID_COUNT = 16; // 16x16 logical matrix (Y=0..15 rows top->bottom, X=0..15 cols left->right)
 
-export const MAX_TRACK_STEPS = 55; // 0..55 on outer ring/alt-lane, 56..60 in Cantón, 61 = Libertad portal
-export const LIBERTAD_STEP = 61;
+// COORDENADAS-Y-RUTA-POLEANA.md (autoritativo, Daniel 2026-12-17):
+// stepsWalked = progreso perimetral desde la X propia (paso 0). La zona segura
+// consume 3 dados extra vs la recta pero el progreso perimetral al converger
+// es el mismo (divergencia 14 -> convergencia 4 = 5 de progreso).
+// 0..54 perímetro (54 = 9 propio), 55..61 casa 1..7, 62 = meta (brinco desde el 7).
+export const MAX_TRACK_STEPS = 54;
+export const META_STEP = 62;
 
 /**
  * Exact 4 outer corners of the 16x16 grid inside the 1344x756 Lecumberri interface.
  * Convention strictly (Y, X):
- *   (Y=0, X=0)   -> (396, 227) Top-Left
- *   (Y=0, X=16)  -> (951, 227) Top-Right
- *   (Y=16, X=16) -> (993, 599) Bottom-Right
- *   (Y=16, X=0)  -> (355, 599) Bottom-Left
+ * Imagen de Daniel (lecumberri-board-daniel.jpg) sembrada bajo la malla:
+ *   (Y=0, X=0)   -> (181, 162) Top-Left
+ *   (Y=0, X=16)  -> (1162, 162) Top-Right
+ *   (Y=16, X=16) -> (1235, 678) Bottom-Right
+ *   (Y=16, X=0)  -> (113, 678) Bottom-Left
  */
 const GRID_CORNERS_YX: Array<{ y: number; x: number; sx: number; sy: number }> = [
-  { y: 0, x: 0, sx: 396, sy: 227 },
-  { y: 0, x: 16, sx: 951, sy: 227 },
-  { y: 16, x: 16, sx: 993, sy: 599 },
-  { y: 16, x: 0, sx: 355, sy: 599 },
+  { y: 0, x: 0, sx: 181, sy: 162 },
+  { y: 0, x: 16, sx: 1162, sy: 162 },
+  { y: 16, x: 16, sx: 1235, sy: 678 },
+  { y: 16, x: 0, sx: 113, sy: 678 },
 ];
 
 function solveHomographyYX(): number[] {
@@ -175,8 +181,6 @@ export type MatrixCellKind =
   | 'PERIMETER'
   | 'BASE_CELL'
   | 'ALT_SAFE_LANE'
-  | 'CANTON_LANE'
-  | 'STAIR_LIBERTAD'
   | 'COURTYARD';
 
 export interface MatrixCell {
@@ -245,8 +249,8 @@ const BASE_CELL_DEFS: Array<{ y: number; x: number; color: PlayerColor; label: s
   { y: 2, x: 14, color: 'green', label: '2' },
   { y: 1, x: 13, color: 'green', label: '3' },
   { y: 2, x: 13, color: 'green', label: '4' },
-  { y: 2, x: 12, color: 'green', label: '5' },
-  { y: 3, x: 13, color: 'green', label: '6' },
+  { y: 3, x: 13, color: 'green', label: '5' }, // fila4,col14 según plano (antes intercambiado)
+  { y: 2, x: 12, color: 'green', label: '6' }, // fila3,col13 según plano
   { y: 3, x: 12, color: 'green', label: '7' },
   // Amarillo (Bottom-Right)
   { y: 14, x: 14, color: 'yellow', label: '1' },
@@ -272,7 +276,8 @@ export interface AltSafeLaneSpec {
   readonly side: AltLaneSide;
   readonly bifurcationTrackIdx: number; // Cell labeled '14' before X
   readonly convergenceTrackIdx: number; // Cell labeled '4' after 3
-  readonly coordsYX: readonly GridCoordYX[]; // 7 safe cells labeled '1'..'7'
+  readonly coordsYX: readonly GridCoordYX[]; // 7 safe cells labeled '1'..'7' (celda lógica cercana)
+  readonly centersYX: readonly GeometricPointYX[]; // centros continuos 0..16; 2..6 desplazadas media casilla
 }
 
 export const ALT_SAFE_LANES: Record<AltLaneSide, AltSafeLaneSpec> = {
@@ -289,6 +294,7 @@ export const ALT_SAFE_LANES: Record<AltLaneSide, AltSafeLaneSpec> = {
       { y: 10, x: 2 }, // 6
       { y: 10, x: 1 }, // 7
     ],
+    centersYX: [{y:5.5,x:1.5},{y:6,x:2.5},{y:7,x:2.5},{y:8,x:2.5},{y:9,x:2.5},{y:10,x:2.5},{y:10.5,x:1.5}],
   },
   bottom: {
     side: 'bottom',
@@ -303,6 +309,7 @@ export const ALT_SAFE_LANES: Record<AltLaneSide, AltSafeLaneSpec> = {
       { y: 13, x: 10 }, // 6
       { y: 14, x: 10 }, // 7
     ],
+    centersYX: [{y:14.5,x:5.5},{y:13.5,x:6},{y:13.5,x:7},{y:13.5,x:8},{y:13.5,x:9},{y:13.5,x:10},{y:14.5,x:10.5}],
   },
   right: {
     side: 'right',
@@ -317,6 +324,7 @@ export const ALT_SAFE_LANES: Record<AltLaneSide, AltSafeLaneSpec> = {
       { y: 5, x: 13 }, // 6
       { y: 5, x: 14 }, // 7
     ],
+    centersYX: [{y:10.5,x:14.5},{y:10,x:13.5},{y:9,x:13.5},{y:8,x:13.5},{y:7,x:13.5},{y:6,x:13.5},{y:5.5,x:14.5}],
   },
   top: {
     side: 'top',
@@ -331,6 +339,7 @@ export const ALT_SAFE_LANES: Record<AltLaneSide, AltSafeLaneSpec> = {
       { y: 2, x: 5 }, // 6
       { y: 1, x: 5 }, // 7
     ],
+    centersYX: [{y:1.5,x:10.5},{y:2.5,x:10},{y:2.5,x:9},{y:2.5,x:8},{y:2.5,x:7},{y:2.5,x:6},{y:1.5,x:5.5}],
   },
 };
 
@@ -341,34 +350,7 @@ export const BIFURCATION_BY_TRACK: Record<number, AltLaneSide> = {
   50: 'top',
 };
 
-// 4 Purple Escape Staircases / Libertad Portals marked in POLEANA_COORDENADAS_MARCADAS
-const STAIR_LIBERTAD_CELLS: Array<{
-  y: number;
-  x: number;
-  color: PlayerColor;
-  label: string;
-}> = [
-  { y: 5, x: 5, color: 'blue', label: '6-6' },
-  { y: 5, x: 10, color: 'green', label: '6-11' },
-  { y: 10, x: 10, color: 'yellow', label: '11-11' },
-  { y: 10, x: 5, color: 'red', label: '11-6' },
-];
-
-// Intermediate Cantón corridor cells leading orthogonally from cantonEntryIndex -> Stair/Libertad
-const CANTON_CORRIDOR_CELLS: Array<{ y: number; x: number; color: PlayerColor }> = [
-  // Azul: (0,5) -> (1,5)[alt7], (2,5)[alt6], (3,5), (4,5) -> (5,5)
-  { y: 3, x: 5, color: 'blue' },
-  { y: 4, x: 5, color: 'blue' },
-  // Verde: (5,15) -> (5,14)[alt7], (5,13)[alt6], (5,12), (5,11) -> (5,10)
-  { y: 5, x: 12, color: 'green' },
-  { y: 5, x: 11, color: 'green' },
-  // Amarillo: (15,10) -> (14,10)[alt7], (13,10)[alt6], (12,10), (11,10) -> (10,10)
-  { y: 12, x: 10, color: 'yellow' },
-  { y: 11, x: 10, color: 'yellow' },
-  // Rojo: (10,0) -> (10,1)[alt7], (10,2)[alt6], (10,3), (10,4) -> (10,5)
-  { y: 10, x: 3, color: 'red' },
-  { y: 10, x: 4, color: 'red' },
-];
+// Sin corredor de Cantón ni pasos morados: eso es patio (COORDENADAS-Y-RUTA-POLEANA.md §8).
 
 function buildBoardMatrix(): MatrixCell[][] {
   const matrix: MatrixCell[][] = Array.from({ length: GRID_COUNT }, (_, y) =>
@@ -436,8 +418,8 @@ function buildBoardMatrix(): MatrixCell[][] {
         id: `ALT_${lane.side.toUpperCase()}_${slot + 1}`,
         y: coord.y,
         x: coord.x,
-        centerY: coord.y + 0.5,
-        centerX: coord.x + 0.5,
+        centerY: lane.centersYX[slot].y,
+        centerX: lane.centersYX[slot].x,
         color: null,
         label: String(slot + 1),
         kind: 'ALT_SAFE_LANE',
@@ -448,42 +430,6 @@ function buildBoardMatrix(): MatrixCell[][] {
       };
     });
   });
-
-  // 4. Populate orthogonal Cantón approach cells (between alt7/alt6 and purple stairs)
-  CANTON_CORRIDOR_CELLS.forEach((c, i) => {
-    matrix[c.y][c.x] = {
-      id: `CANTON_${c.color.toUpperCase()}_${i}`,
-      y: c.y,
-      x: c.x,
-      centerY: c.y + 0.5,
-      centerX: c.x + 0.5,
-      color: c.color,
-      label: '',
-      kind: 'CANTON_LANE',
-      route: `CANTON_${c.color.toUpperCase()}`,
-      isSafe: true,
-      trackIndex: null,
-      altLane: null,
-    };
-  });
-
-  // 5. Populate 4 purple staircase / Libertad anchor cells (6-6, 6-11, 11-11, 11-6)
-  for (const s of STAIR_LIBERTAD_CELLS) {
-    matrix[s.y][s.x] = {
-      id: `STAIR_${s.color.toUpperCase()}`,
-      y: s.y,
-      x: s.x,
-      centerY: s.y + 0.5,
-      centerX: s.x + 0.5,
-      color: s.color,
-      label: s.label,
-      kind: 'STAIR_LIBERTAD',
-      route: `LIBERTAD_${s.color.toUpperCase()}`,
-      isSafe: true,
-      trackIndex: null,
-      altLane: null,
-    };
-  }
 
   return matrix;
 }
@@ -511,7 +457,7 @@ export const CLASSIC_SAFE_TRACK_INDICES = new Set<number>(
   TRACK_GRID_COORDS.map((c, idx) => (ROWS[c.y][c.x].isSafe ? idx : -1)).filter((i) => i >= 0)
 );
 
-export const POLICE_HOME_STEPS = 9; // Offset from Salida ('9') to team's colored '3' square on the outer ring
+export const POLICE_HOME_STEPS = 3; // La casilla 3 de color está 3 pasos tras la X propia
 
 export function getColored3CellForColor(color: PlayerColor): MatrixCell {
   const found = BOARD_CELL_TABLE.find(
@@ -526,32 +472,32 @@ export function getColored3CellForColor(color: PlayerColor): MatrixCell {
 export interface SeatGeometry {
   seatIndex: 0 | 1 | 2 | 3;
   color: PlayerColor;
-  salidaIndex: number; // Track index 0..59 for normal/corner salida (9)
+  salidaIndex: number; // Track index de la X propia (salida, paso 0)
   salidaCoordYX: GridCoordYX; // Logical (Y,X) of salidaIndex
-  special3Index: number; // Track index for 6+3 direct release (step +3 from Salida)
-  colored3Index: number; // Track index 0..59 of the team's colored '3' perimeter square (offset +9)
+  special3Index: number; // casilla 3 de color, X+3 (liberación 6+3)
+  colored3Index: number; // casilla 3 de color (X+3)
   colored3CoordYX: GridCoordYX; // Logical (Y,X) of the team's colored '3' square
-  specialXIndex: number; // Track index for 6+6 direct release (step +6, colored X)
-  cantonEntryIndex: number; // Track index where team turns into Cantón (cell '4')
+  double6Index: number; // casilla 6, X+6 (6+6 con un solo reo)
+  casaEntryIndex: number; // 9 propio; desde ahí brinca a su casa 1..7
   altEntryIndex: number; // Track index of the team's own quadrant bifurcation '14'
   courtyardAnchorsYX: readonly GeometricPointYX[]; // Balanced radial communal positions inside the open central octagonal courtyard (NOT board tiles)
   courtyardExitGateYX: GeometricPointYX; // Open octagonal fence perimeter exit point toward Salida
   courtyardEscapeWaypointsYX: readonly GeometricPointYX[]; // Courtyard exit path from central courtyard toward Salida (avoids watchtower)
-  cantonCoords: GeometricPointYX[]; // 5 Cantón steps (56..60) + 6th Purple Escape Stairs (61=Libertad) in (Y,X)
+  casaCoords: GeometricPointYX[]; // casa 1..7 en celdas lógicas (Y,X); pasos 55..61
 }
 
 export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
-  // Seat 0: Equipo Azul — Cuadrante Noroeste del patio central abierto, Salida (0,0)=0, Casilla 3 Azul (9,0)=9
+  // Seat 0: Equipo Azul — salida en su X, casa en su esquina
   0: {
     seatIndex: 0,
     color: 'blue',
-    salidaIndex: 0,
-    salidaCoordYX: { y: 0, x: 0 },
-    special3Index: 3,
+    salidaIndex: 6, // X propia
+    salidaCoordYX: { y: 6, x: 0 },
+    special3Index: 9, // casilla 3 de color (X+3)
     colored3Index: 9,
     colored3CoordYX: { y: 9, x: 0 },
-    specialXIndex: 6,
-    cantonEntryIndex: 55,
+    double6Index: 12, // casilla 6 (X+6) para 6+6 con un reo
+    casaEntryIndex: 0, // 9 propio: de ahí brinca a su casa
     altEntryIndex: 5,
     courtyardAnchorsYX: [
       { y: 6.24, x: 6.45 },
@@ -564,26 +510,19 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 4.45, x: 3.95 },
       { y: 2.35, x: 2.15 },
     ],
-    cantonCoords: [
-      { y: 1.0, x: 5.0 },
-      { y: 2.0, x: 5.0 },
-      { y: 3.0, x: 5.0 },
-      { y: 4.0, x: 5.0 },
-      { y: 4.55, x: 5.0 },
-      { y: 5.0, x: 5.0 }, // Stair (5,5) [6-6]
-    ],
+    casaCoords: [{y:1,x:1},{y:1,x:2},{y:2,x:1},{y:2,x:2},{y:2,x:3},{y:3,x:2},{y:3,x:3}], // casa 1..7 (celdas lógicas Y,X)
   },
-  // Seat 1: Equipo Verde — Cuadrante Noreste del patio central abierto, Salida (0,15)=45, Casilla 3 Verde (0,6)=54
+  // Seat 1: Equipo Verde — salida en su X, casa en su esquina
   1: {
     seatIndex: 1,
     color: 'green',
-    salidaIndex: 45,
-    salidaCoordYX: { y: 0, x: 15 },
-    special3Index: 48,
+    salidaIndex: 51, // X propia
+    salidaCoordYX: { y: 0, x: 9 },
+    special3Index: 54, // casilla 3 de color (X+3)
     colored3Index: 54,
     colored3CoordYX: { y: 0, x: 6 },
-    specialXIndex: 51,
-    cantonEntryIndex: 40,
+    double6Index: 57, // casilla 6 (X+6) para 6+6 con un reo
+    casaEntryIndex: 45, // 9 propio: de ahí brinca a su casa
     altEntryIndex: 50,
     courtyardAnchorsYX: [
       { y: 6.24, x: 9.55 },
@@ -596,26 +535,19 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 4.45, x: 12.05 },
       { y: 2.35, x: 13.85 },
     ],
-    cantonCoords: [
-      { y: 5.0, x: 14.0 },
-      { y: 5.0, x: 13.0 },
-      { y: 5.0, x: 12.0 },
-      { y: 5.0, x: 11.0 },
-      { y: 5.0, x: 10.45 },
-      { y: 5.0, x: 10.0 }, // Stair (5,10) [6-11]
-    ],
+    casaCoords: [{y:1,x:14},{y:2,x:14},{y:1,x:13},{y:2,x:13},{y:2,x:12},{y:3,x:13},{y:3,x:12}], // casa 1..7 (celdas lógicas Y,X)
   },
-  // Seat 2: Equipo Amarillo — Cuadrante Sureste del patio central abierto, Salida (15,15)=30, Casilla 3 Amarillo (6,15)=39
+  // Seat 2: Equipo Amarillo — salida en su X, casa en su esquina
   2: {
     seatIndex: 2,
     color: 'yellow',
-    salidaIndex: 30,
-    salidaCoordYX: { y: 15, x: 15 },
-    special3Index: 33,
+    salidaIndex: 36, // X propia
+    salidaCoordYX: { y: 9, x: 15 },
+    special3Index: 39, // casilla 3 de color (X+3)
     colored3Index: 39,
     colored3CoordYX: { y: 6, x: 15 },
-    specialXIndex: 36,
-    cantonEntryIndex: 25,
+    double6Index: 42, // casilla 6 (X+6) para 6+6 con un reo
+    casaEntryIndex: 30, // 9 propio: de ahí brinca a su casa
     altEntryIndex: 35,
     courtyardAnchorsYX: [
       { y: 8.55, x: 9.55 },
@@ -628,26 +560,19 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 11.95, x: 12.35 },
       { y: 13.85, x: 13.95 },
     ],
-    cantonCoords: [
-      { y: 14.0, x: 10.0 },
-      { y: 13.0, x: 10.0 },
-      { y: 12.0, x: 10.0 },
-      { y: 11.0, x: 10.0 },
-      { y: 10.45, x: 10.0 },
-      { y: 10.0, x: 10.0 }, // Stair (10,10) [11-11]
-    ],
+    casaCoords: [{y:14,x:14},{y:14,x:13},{y:13,x:14},{y:13,x:13},{y:13,x:12},{y:12,x:13},{y:12,x:12}], // casa 1..7 (celdas lógicas Y,X)
   },
-  // Seat 3: Equipo Rojo — Cuadrante Suroeste del patio central abierto, Salida (15,0)=15, Casilla 3 Rojo (15,9)=24
+  // Seat 3: Equipo Rojo — salida en su X, casa en su esquina
   3: {
     seatIndex: 3,
     color: 'red',
-    salidaIndex: 15,
-    salidaCoordYX: { y: 15, x: 0 },
-    special3Index: 18,
+    salidaIndex: 21, // X propia
+    salidaCoordYX: { y: 15, x: 6 },
+    special3Index: 24, // casilla 3 de color (X+3)
     colored3Index: 24,
     colored3CoordYX: { y: 15, x: 9 },
-    specialXIndex: 21,
-    cantonEntryIndex: 10,
+    double6Index: 27, // casilla 6 (X+6) para 6+6 con un reo
+    casaEntryIndex: 15, // 9 propio: de ahí brinca a su casa
     altEntryIndex: 20,
     courtyardAnchorsYX: [
       { y: 8.55, x: 6.45 },
@@ -660,21 +585,14 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 11.95, x: 3.65 },
       { y: 13.85, x: 2.05 },
     ],
-    cantonCoords: [
-      { y: 10.0, x: 1.0 },
-      { y: 10.0, x: 2.0 },
-      { y: 10.0, x: 3.0 },
-      { y: 10.0, x: 4.0 },
-      { y: 10.0, x: 4.55 },
-      { y: 10.0, x: 5.0 }, // Stair (10,5) [11-6]
-    ],
+    casaCoords: [{y:14,x:1},{y:13,x:1},{y:14,x:2},{y:13,x:2},{y:12,x:2},{y:13,x:3},{y:12,x:3}], // casa 1..7 (celdas lógicas Y,X)
   },
 };
 
 /**
  * Validates that a geometric (Y, X) point lies safely inside the walkable open
  * central octagonal courtyard over COURTYARD cells, strictly avoiding the central
- * watchtower, its staircase, and the four purple Libertad stairs.
+ * la torre de vigilancia y su escalera.
  */
 export function isInsideCourtyardWalkable(y: number, x: number): boolean {
   if (y < 5.75 || y > 10.45 || x < 5.15 || x > 10.85) return false;
@@ -688,7 +606,7 @@ export function isInsideCourtyardWalkable(y: number, x: number): boolean {
   if (y < 6.55 && x >= 7.15 && x <= 8.85) return false;
   if (Math.hypot(y - 8.0, x - 8.0) < 1.32) return false;
 
-  // Keep slight clearance from the 4 diagonal octagonal fence corners / purple stairs
+  // Keep slight clearance from the 4 diagonal octagonal fence corners / casillas inventadas
   if (y < 6.08 && x < 6.08) return false;
   if (y < 6.08 && x > 9.92) return false;
   if (y > 9.92 && x < 6.08) return false;
@@ -709,7 +627,7 @@ export function getTokenLogicalPosition(
   logicalCoordYX: GridCoordYX | null;
   trackIndex: number | null;
   altLane: TokenState['altLane'];
-  cantonSlot: number | null;
+  casaSlot: number | null;
 } {
   if (token.isPolice) {
     const seat = SEAT_GEOMETRIES[seatIndex];
@@ -724,7 +642,7 @@ export function getTokenLogicalPosition(
       logicalCoordYX: TRACK_GRID_COORDS[trackIdx],
       trackIndex: trackIdx,
       altLane: null,
-      cantonSlot: null,
+      casaSlot: null,
     };
   }
   if (token.location === 'CELDA' || token.stepsWalked < 0) {
@@ -733,16 +651,16 @@ export function getTokenLogicalPosition(
       logicalCoordYX: null,
       trackIndex: null,
       altLane: null,
-      cantonSlot: null,
+      casaSlot: null,
     };
   }
-  if (token.location === 'LIBERTAD' || token.stepsWalked >= LIBERTAD_STEP) {
+  if (token.location === 'META' || token.stepsWalked >= META_STEP) {
     return {
       prisonState: 'LIBRE',
       logicalCoordYX: null,
       trackIndex: null,
       altLane: null,
-      cantonSlot: null,
+      casaSlot: null,
     };
   }
   if (token.location === 'ALT_LANE' && token.altLane) {
@@ -753,19 +671,19 @@ export function getTokenLogicalPosition(
       logicalCoordYX: spec.coordsYX[clampedSlot],
       trackIndex: null,
       altLane: { ...token.altLane },
-      cantonSlot: null,
+      casaSlot: null,
     };
   }
-  if (token.location === 'CANTON' || token.stepsWalked > MAX_TRACK_STEPS) {
+  if (token.location === 'CASA' || token.stepsWalked > MAX_TRACK_STEPS) {
     const seat = SEAT_GEOMETRIES[seatIndex];
-    const cantonIdx = Math.max(0, Math.min(5, token.stepsWalked - (MAX_TRACK_STEPS + 1)));
-    const pt = seat.cantonCoords[cantonIdx];
+    const casaIdx = Math.max(0, Math.min(6, token.stepsWalked - (MAX_TRACK_STEPS + 1)));
+    const pt = seat.casaCoords[casaIdx];
     return {
       prisonState: 'EN_META',
       logicalCoordYX: { y: Math.floor(pt.y), x: Math.floor(pt.x) },
       trackIndex: null,
       altLane: null,
-      cantonSlot: cantonIdx,
+      casaSlot: casaIdx,
     };
   }
   const trackIdx = (SEAT_GEOMETRIES[seatIndex].salidaIndex + token.stepsWalked) % 60;
@@ -774,7 +692,7 @@ export function getTokenLogicalPosition(
     logicalCoordYX: TRACK_GRID_COORDS[trackIdx],
     trackIndex: trackIdx,
     altLane: null,
-    cantonSlot: null,
+    casaSlot: null,
   };
 }
 
@@ -840,19 +758,19 @@ export function getSalidaCell(seatIndex: 0 | 1 | 2 | 3): {
 }
 
 /**
- * 4. Meta (Cantón + Libertad stairs) accessor (strictly separate from courtyard anchors).
+ * 4. Casa/meta accessor (strictly separate from courtyard anchors).
  */
-export function getMetaPortalCell(seatIndex: 0 | 1 | 2 | 3): {
-  cantonEntryTrackIndex: number;
-  cantonCoords: readonly GeometricPointYX[];
-  stairCoordYX: GridCoordYX;
+export function getCasaMetaCell(seatIndex: 0 | 1 | 2 | 3): {
+  casaEntryTrackIndex: number;
+  casaCoords: readonly GeometricPointYX[];
+  casa7CoordYX: GridCoordYX;
 } {
   const seat = SEAT_GEOMETRIES[seatIndex];
-  const last = seat.cantonCoords[seat.cantonCoords.length - 1];
+  const last = seat.casaCoords[seat.casaCoords.length - 1];
   return {
-    cantonEntryTrackIndex: seat.cantonEntryIndex,
-    cantonCoords: seat.cantonCoords,
-    stairCoordYX: { y: Math.floor(last.y), x: Math.floor(last.x) },
+    casaEntryTrackIndex: seat.casaEntryIndex,
+    casaCoords: seat.casaCoords,
+    casa7CoordYX: { y: Math.floor(last.y), x: Math.floor(last.x) },
   };
 }
 
@@ -874,15 +792,16 @@ export function getTokenGridPoint(
   }
   if (altLane) {
     const spec = ALT_SAFE_LANES[altLane.side];
-    const clampedSlot = Math.max(0, Math.min(spec.coordsYX.length - 1, altLane.slot));
-    return spec.coordsYX[clampedSlot];
+    const clampedSlot = Math.max(0, Math.min(spec.centersYX.length - 1, altLane.slot));
+    const c = spec.centersYX[clampedSlot];
+    return { y: c.y - 0.5, x: c.x - 0.5 }; // logicalToScreen suma 0.5 -> centro desplazado
   }
   if (stepsWalked <= MAX_TRACK_STEPS) {
     const trackIdx = (seat.salidaIndex + stepsWalked) % 60;
     return TRACK_GRID_COORDS[trackIdx];
   }
-  const cantonIdx = Math.max(0, Math.min(5, stepsWalked - (MAX_TRACK_STEPS + 1)));
-  return seat.cantonCoords[cantonIdx];
+  const casaIdx = Math.max(0, Math.min(6, stepsWalked - (MAX_TRACK_STEPS + 1)));
+  return seat.casaCoords[casaIdx];
 }
 
 export function getTokenVisualPosition(
