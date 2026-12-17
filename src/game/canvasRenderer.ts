@@ -568,7 +568,9 @@ export class LecumberriCanvasRenderer {
     const texId = this.activeTheme.textureId;
     ctx.save();
     this.drawGridQuadYX(ctx, 0, 0, GRID_COUNT, GRID_COUNT);
-    ctx.clip();
+    if (typeof ctx.clip === 'function') {
+      ctx.clip();
+    }
 
     if (texId === 'stone') {
       ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';

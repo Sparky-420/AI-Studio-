@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Poleana Lecumberri</string>
+    <string name="title_activity_main">Poleana Lecumberri</string>
+    <string name="package_name">com.lecumberri.poleana</string>
+    <string name="custom_url_scheme">com.lecumberri.poleana</string>
+</resources>

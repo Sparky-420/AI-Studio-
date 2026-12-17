@@ -1,0 +1,14 @@
+{
+	"appId": "com.lecumberri.poleana",
+	"appName": "Poleana Lecumberri",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https"
+	},
+	"android": {
+		"backgroundColor": "#0B111A",
+		"allowMixedContent": false,
+		"captureInput": true,
+		"webContentsDebuggingEnabled": false
+	}
+}
