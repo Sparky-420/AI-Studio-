@@ -66,8 +66,8 @@ export interface ResolvedPalacioTheme {
 }
 
 export const BOARD_SKINS: Record<string, { url: string; nameEs: string; nameEn: string }> = {
-  clasico: { url: '/assets/lecumberri-board-daniel.jpg', nameEs: 'Clásico 1950', nameEn: 'Classic 1950' },
-  navidad: { url: '/assets/lecumberri-board-daniel.jpg', nameEs: 'Navidad', nameEn: 'Christmas' },
+  clasico: { url: 'assets/lecumberri-board-daniel.jpg', nameEs: 'Clásico 1950', nameEn: 'Classic 1950' },
+  navidad: { url: 'assets/lecumberri-board-navidad.jpg', nameEs: 'Navidad', nameEn: 'Christmas' },
 };
 
 export const DEFAULT_THEME_SETTINGS: ThemeSettings = {

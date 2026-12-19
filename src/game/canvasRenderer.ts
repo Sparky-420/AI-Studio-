@@ -549,8 +549,8 @@ export class LecumberriCanvasRenderer {
     }
 
     this.drawBoardTextureOverlay(ctx);
-    if (this.activeTheme.boardSkin === 'navidad') this.drawCodeBoardNavidad(ctx);
-    else this.drawArtworkCorrections(ctx);
+    this.drawArtworkCorrections(ctx);
+    if (this.activeTheme.boardSkin === 'navidad') this.drawSnow(ctx);
     this.drawTurnIndicators(ctx, state);
     if (showCoordinates) {
       this.drawCoordinateMatrixOverlay(ctx);
@@ -580,6 +580,20 @@ export class LecumberriCanvasRenderer {
    * ALT_SAFE_LANES (COORDENADAS-Y-RUTA-POLEANA.md), exacto casilla por casilla.
    * La imagen solo aporta el ambiente; ninguna casilla viene del arte.
    */
+
+  private drawSnow(ctx: CanvasRenderingContext2D) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 130; i++) {
+      const x = ((i * 173.3 + this.time * (14 + (i % 5) * 6)) % INTERFACE_W);
+      const y = ((i * 97.7 + this.time * (26 + (i % 7) * 7)) % INTERFACE_H);
+      ctx.beginPath();
+      ctx.arc(x, y, 1 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private drawCodeBoardNavidad(ctx: CanvasRenderingContext2D) {
     ctx.save();
     ctx.textAlign = 'center';
@@ -708,8 +722,8 @@ export class LecumberriCanvasRenderer {
     ];
     // Solo la skin clásica trae escaleras moradas que tapar; Navidad no.
     for (const [cy, cx] of this.activeTheme.boardSkin === 'navidad' ? [] : stairPatches) {
-      this.drawGridQuadYX(ctx, cy - 0.85, cx - 0.85, cy + 0.85, cx + 0.85);
-      ctx.fillStyle = 'rgba(122, 106, 88, 0.97)';
+      this.drawGridQuadYX(ctx, cy - 0.72, cx - 0.72, cy + 0.72, cx + 0.72);
+      ctx.fillStyle = 'rgba(96, 84, 70, 0.88)';
       ctx.fill();
       ctx.strokeStyle = 'rgba(60, 50, 40, 0.55)';
       ctx.lineWidth = 1.2;

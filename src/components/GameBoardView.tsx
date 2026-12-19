@@ -112,9 +112,9 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
   const [resolvingPoliceArrest, setResolvingPoliceArrest] = useState(false);
   const [showCoordinates, setShowCoordinates] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem('poleana_show_coords') !== '0';
+      return window.localStorage.getItem('poleana_show_coords') === '1';
     } catch {
-      return true;
+      return false;
     }
   });
   const [isLandscape, setIsLandscape] = useState(() =>
