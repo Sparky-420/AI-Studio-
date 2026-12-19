@@ -722,12 +722,16 @@ export class LecumberriCanvasRenderer {
     ];
     // Solo la skin clásica trae escaleras moradas que tapar; Navidad no.
     for (const [cy, cx] of this.activeTheme.boardSkin === 'navidad' ? [] : stairPatches) {
-      this.drawGridQuadYX(ctx, cy - 0.72, cx - 0.72, cy + 0.72, cx + 0.72);
-      ctx.fillStyle = 'rgba(96, 84, 70, 0.88)';
+      const c = geometricToScreen(cy, cx);
+      const r = 34;
+      const grad = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, r);
+      grad.addColorStop(0, 'rgba(92, 80, 66, 0.92)');
+      grad.addColorStop(0.75, 'rgba(92, 80, 66, 0.75)');
+      grad.addColorStop(1, 'rgba(92, 80, 66, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, r * 1.25, r * 0.62, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(60, 50, 40, 0.55)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
     }
     // Peón quemado sobre la casilla 3 verde (fila1,col7): casilla verde con su 3
     this.drawGridQuadYX(ctx, 0.04, 6.04, 0.96, 6.96);

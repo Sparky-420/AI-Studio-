@@ -192,8 +192,8 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
       } else if (!landscape && portraitStageRef.current) {
         const rect = portraitStageRef.current.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
-          const scale = Math.min(rect.width / 1344, rect.height / 756);
-          setPortraitCropScale(Math.max(0.18, scale));
+          const scale = rect.width / SCENE_CROP.w;
+          setPortraitCropScale(Math.max(0.2, scale));
         }
       }
     };
@@ -988,9 +988,10 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
             <div
               className="absolute left-1/2 top-1/2"
               style={{
-                width: INTERFACE_W,
-                height: INTERFACE_H,
-                transform: `translate(-50%, -54.5%) scale(${portraitCropScale})`,
+                width: SCENE_CROP.w,
+                height: SCENE_CROP.h,
+                overflow: 'hidden',
+                transform: `translate(-50%, -50%) scale(${portraitCropScale})`,
                 transformOrigin: 'center center',
               }}
             >
@@ -998,8 +999,8 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                 src={theme.boardSkinUrl}
                 alt="Tablero de Lecumberri"
                 draggable={false}
-                className="pointer-events-none absolute inset-0 h-full w-full select-none"
-                style={{ filter: theme.boardFilter }}
+                className="pointer-events-none absolute select-none"
+                style={{ filter: theme.boardFilter, left: -SCENE_CROP.x, top: -SCENE_CROP.y, width: INTERFACE_W, height: INTERFACE_H }}
               />
               <div
                 className="pointer-events-none absolute inset-0"
@@ -1010,7 +1011,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                 onPointerDown={handleCanvasPointerDown}
                 onPointerMove={handleCanvasPointerMove}
                 onPointerLeave={handleCanvasPointerLeave}
-                className="touch-board absolute inset-0 h-full w-full cursor-pointer"
+                className="touch-board absolute cursor-pointer" style={{ left: -SCENE_CROP.x, top: -SCENE_CROP.y, width: INTERFACE_W, height: INTERFACE_H }}
               />
             </div>
           </div>
