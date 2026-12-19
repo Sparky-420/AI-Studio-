@@ -192,8 +192,8 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
       } else if (!landscape && portraitStageRef.current) {
         const rect = portraitStageRef.current.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
-          const scale = Math.min(rect.width / 710, rect.height / 470);
-          setPortraitCropScale(Math.max(0.32, scale));
+          const scale = Math.min(rect.width / 1344, rect.height / 756);
+          setPortraitCropScale(Math.max(0.18, scale));
         }
       }
     };

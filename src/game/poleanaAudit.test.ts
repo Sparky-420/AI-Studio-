@@ -1278,4 +1278,14 @@ test('16. Mapeo Daniel: en cada 14 se elige segura o recta; nunca propia zona; 2
   assert.ok(r3.nextState.legalMoves.some((m) => m.tokenId === st3.players[0].tokens[1].id));
 });
 
+for (const seat of [0,1,2,3] as const) {
+  const casa = new Set(SEAT_GEOMETRIES[seat].casaCoords.map(c => `${c.y},${c.x}`));
+  for (const toSteps of [0,3,6]) {
+    for (const pt of getEscapePathGeomYX(seat, 0, toSteps)) {
+      assert.ok(!casa.has(`${Math.floor(pt.y)},${Math.floor(pt.x)}`), `fuga asiento ${seat} pasa por casa`);
+    }
+  }
+}
+console.log('PASS: 17. La fuga sale directo a la X, nunca por las casillas de casa/meta');
+passed++;
 console.log(`\nALL ${passed} POLEANA AUDIT TESTS PASSED!`);

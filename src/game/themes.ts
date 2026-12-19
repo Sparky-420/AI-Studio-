@@ -1,3 +1,4 @@
+import { BOARD_CLASICO_DATA_URI, BOARD_NAVIDAD_DATA_URI } from './boardImages';
 import type {
   Language,
   PalacioPaletteId,
@@ -66,8 +67,8 @@ export interface ResolvedPalacioTheme {
 }
 
 export const BOARD_SKINS: Record<string, { url: string; nameEs: string; nameEn: string }> = {
-  clasico: { url: 'assets/lecumberri-board-daniel.jpg', nameEs: 'Clásico 1950', nameEn: 'Classic 1950' },
-  navidad: { url: 'assets/lecumberri-board-navidad.jpg', nameEs: 'Navidad', nameEn: 'Christmas' },
+  clasico: { url: BOARD_CLASICO_DATA_URI, nameEs: 'Clásico 1950', nameEn: 'Classic 1950' },
+  navidad: { url: BOARD_NAVIDAD_DATA_URI, nameEs: 'Navidad', nameEn: 'Christmas' },
 };
 
 export const DEFAULT_THEME_SETTINGS: ThemeSettings = {

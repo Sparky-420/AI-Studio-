@@ -505,10 +505,9 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 7.42, x: 6.42 },
       { y: 7.66, x: 5.48 },
     ],
-    courtyardExitGateYX: { y: 5.85, x: 4.88 },
+    courtyardExitGateYX: { y: 6.5, x: 4.88 },
     courtyardEscapeWaypointsYX: [
-      { y: 4.45, x: 3.95 },
-      { y: 2.35, x: 2.15 },
+      { y: 6.5, x: 2.5 },
     ],
     casaCoords: [{y:1,x:1},{y:1,x:2},{y:2,x:1},{y:2,x:2},{y:2,x:3},{y:3,x:2},{y:3,x:3}], // casa 1..7 (celdas lógicas Y,X)
   },
@@ -530,12 +529,11 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 7.42, x: 9.58 },
       { y: 7.66, x: 10.52 },
     ],
-    courtyardExitGateYX: { y: 5.85, x: 11.12 },
+    courtyardExitGateYX: { y: 4.88, x: 9.5 },
     courtyardEscapeWaypointsYX: [
-      { y: 4.45, x: 12.05 },
-      { y: 2.35, x: 13.85 },
+      { y: 2.5, x: 9.5 },
     ],
-    casaCoords: [{y:1,x:14},{y:2,x:14},{y:1,x:13},{y:2,x:13},{y:2,x:12},{y:3,x:13},{y:3,x:12}], // casa 1..7 (celdas lógicas Y,X)
+    casaCoords: [{y:1,x:14},{y:2,x:14},{y:1,x:13},{y:2,x:13},{y:3,x:13},{y:2,x:12},{y:3,x:12}], // casa 1..7 (celdas lógicas Y,X)
   },
   // Seat 2: Equipo Amarillo — salida en su X, casa en su esquina
   2: {
@@ -555,10 +553,9 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 9.85, x: 9.55 },
       { y: 10.08, x: 8.55 },
     ],
-    courtyardExitGateYX: { y: 10.45, x: 11.12 },
+    courtyardExitGateYX: { y: 9.5, x: 11.12 },
     courtyardEscapeWaypointsYX: [
-      { y: 11.95, x: 12.35 },
-      { y: 13.85, x: 13.95 },
+      { y: 9.5, x: 13.5 },
     ],
     casaCoords: [{y:14,x:14},{y:14,x:13},{y:13,x:14},{y:13,x:13},{y:13,x:12},{y:12,x:13},{y:12,x:12}], // casa 1..7 (celdas lógicas Y,X)
   },
@@ -580,10 +577,9 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 9.85, x: 6.45 },
       { y: 10.08, x: 7.45 },
     ],
-    courtyardExitGateYX: { y: 10.45, x: 4.88 },
+    courtyardExitGateYX: { y: 11.12, x: 6.5 },
     courtyardEscapeWaypointsYX: [
-      { y: 11.95, x: 3.65 },
-      { y: 13.85, x: 2.05 },
+      { y: 13.5, x: 6.5 },
     ],
     casaCoords: [{y:14,x:1},{y:13,x:1},{y:14,x:2},{y:13,x:2},{y:12,x:2},{y:13,x:3},{y:12,x:3}], // casa 1..7 (celdas lógicas Y,X)
   },
