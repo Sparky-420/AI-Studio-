@@ -1,7 +1,6 @@
 import {
   ALT_SAFE_LANES,
   BIFURCATION_BY_TRACK,
-  CLASSIC_SAFE_TRACK_INDICES,
   GRID_COUNT,
   INTERFACE_H,
   INTERFACE_W,
@@ -28,6 +27,7 @@ import { COLOR_PALETTE } from './i18n';
 import { type ResolvedPalacioTheme, resolvePalacioTheme } from './themes';
 import type {
   AltLanePos,
+  AltLaneSide,
   GameState,
   GridCoordYX,
   LegalMoveOption,
@@ -549,7 +549,7 @@ export class LecumberriCanvasRenderer {
     }
 
     this.drawBoardTextureOverlay(ctx);
-    this.drawArtworkCorrections(ctx);
+    this.drawRepairedBoardSurface(ctx);
     if (this.activeTheme.boardSkin === 'navidad') this.drawSnow(ctx);
     this.drawTurnIndicators(ctx, state);
     if (showCoordinates) {
@@ -594,173 +594,437 @@ export class LecumberriCanvasRenderer {
     ctx.restore();
   }
 
-  private drawCodeBoardNavidad(ctx: CanvasRenderingContext2D) {
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    // Patio oscuro sobre el tablero del arte
-    this.drawGridQuadYX(ctx, 0, 0, 16, 16);
-    const c0 = geometricToScreen(0, 8);
-    const c1 = geometricToScreen(16, 8);
-    const grad = ctx.createLinearGradient(c0.x, c0.y, c1.x, c1.y);
-    grad.addColorStop(0, '#3A4258');
-    grad.addColorStop(0.55, '#4A4A55');
-    grad.addColorStop(1, '#5A5148');
-    ctx.fillStyle = grad;
-    ctx.fill();
-    // Casillas del perímetro y casas desde la matriz
-    for (const row of ROWS) {
-      for (const cell of row) {
-        if (cell.kind === 'COURTYARD' || cell.kind === 'ALT_SAFE_LANE') continue;
-        this.drawGridQuadYX(ctx, cell.y + 0.03, cell.x + 0.03, cell.y + 0.97, cell.x + 0.97);
-        if (cell.color) {
-          ctx.fillStyle = COLOR_PALETTE[cell.color].hex;
-        } else {
-          const g = ctx.createLinearGradient(0, geometricToScreen(cell.y, cell.x).y, 0, geometricToScreen(cell.y + 1, cell.x).y);
-          g.addColorStop(0, '#EFE6D2');
-          g.addColorStop(1, '#D8C9A8');
-          ctx.fillStyle = g;
-        }
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(60,48,36,0.85)';
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-        const pt = geometricToScreen(cell.y + 0.5, cell.x + 0.5);
-        const depth = 0.8 + (cell.y / 16) * 0.35;
-        ctx.fillStyle = cell.color ? '#FFFFFF' : '#2A2118';
-        ctx.font = `800 ${(16 * depth).toFixed(1)}px Georgia, serif`;
-        ctx.fillText(cell.label, pt.x, pt.y);
-      }
-    }
-    // Zonas seguras 1..7 completas, 2..6 desplazadas media casilla
-    for (const lane of Object.values(ALT_SAFE_LANES)) {
-      lane.centersYX.forEach((c, slot) => {
-        this.drawGridQuadYX(ctx, c.y - 0.47, c.x - 0.47, c.y + 0.47, c.x + 0.47);
-        const g = ctx.createLinearGradient(0, geometricToScreen(c.y - 0.5, c.x).y, 0, geometricToScreen(c.y + 0.5, c.x).y);
-        g.addColorStop(0, '#F2EAD8');
-        g.addColorStop(1, '#DCCBA9');
-        ctx.fillStyle = g;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(60,48,36,0.9)';
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-        const pt = geometricToScreen(c.y, c.x);
-        const depth = 0.8 + (c.y / 16) * 0.35;
-        ctx.fillStyle = '#2A2118';
-        ctx.font = `800 ${(16 * depth).toFixed(1)}px Georgia, serif`;
-        ctx.fillText(String(slot + 1), pt.x, pt.y);
-      });
-    }
-    // Árbol de Navidad en el patio central
-    const base = geometricToScreen(9.2, 8);
-    const top = geometricToScreen(5.6, 8);
-    const wBase = 95;
-    for (let i = 0; i < 4; i++) {
-      const yTop = top.y + (base.y - top.y) * (i / 4);
-      const yBot = top.y + (base.y - top.y) * ((i + 1.35) / 4);
-      const w = wBase * (0.32 + i * 0.24);
-      ctx.beginPath();
-      ctx.moveTo(base.x, yTop);
-      ctx.lineTo(base.x - w / 2, yBot);
-      ctx.lineTo(base.x + w / 2, yBot);
-      ctx.closePath();
-      ctx.fillStyle = i % 2 ? '#14532D' : '#166534';
-      ctx.fill();
-    }
-    const bulbColors = ['#FACC15', '#EF4444', '#38BDF8', '#F472B6', '#FFFFFF'];
-    for (let i = 0; i < 46; i++) {
-      const t = (i * 0.618) % 1;
-      const y = top.y + (base.y - top.y) * t;
-      const w = wBase * (0.16 + t * 0.42);
-      const x = base.x + Math.sin(i * 2.7) * w * 0.5;
-      ctx.beginPath();
-      ctx.arc(x, y, 2.6, 0, Math.PI * 2);
-      ctx.fillStyle = bulbColors[i % bulbColors.length];
-      ctx.shadowColor = bulbColors[i % bulbColors.length];
-      ctx.shadowBlur = 7;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    }
+  /**
+   * Draws a 5-point star centered at (cx, cy) using pure path lines (safe across WebView/APK fonts).
+   */
+  private drawStarPath(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    outerR: number,
+    innerR: number,
+    verticalSquash = 0.72
+  ) {
     ctx.beginPath();
-    ctx.arc(base.x, top.y - 4, 5, 0, Math.PI * 2);
-    ctx.fillStyle = '#FDE68A';
-    ctx.shadowColor = '#FACC15';
-    ctx.shadowBlur = 14;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    // Luces de colores bordeando el tablero
-    let li = 0;
-    for (let k = 0; k <= 16; k += 0.5) {
-      for (const [yy, xx] of [[0, k], [16, k], [k, 0], [k, 16]] as Array<[number, number]>) {
-        const pt = geometricToScreen(yy, xx);
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 2.4, 0, Math.PI * 2);
-        ctx.fillStyle = bulbColors[li++ % bulbColors.length];
-        ctx.fill();
-      }
+    for (let i = 0; i < 10; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const px = cx + Math.cos(ang) * r;
+      const py = cy + Math.sin(ang) * r * verticalSquash;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
     }
-    // Nieve cayendo
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    for (let i = 0; i < 130; i++) {
-      const x = ((i * 173.3 + this.time * (14 + (i % 5) * 6)) % INTERFACE_W);
-      const y = ((i * 97.7 + this.time * (26 + (i % 7) * 7)) % INTERFACE_H);
-      ctx.beginPath();
-      ctx.arc(x, y, 1 + (i % 3) * 0.7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+    ctx.closePath();
   }
 
-  private drawArtworkCorrections(ctx: CanvasRenderingContext2D) {
-    ctx.save();
-    // Parches de patio sobre las escaleras moradas (centros geométricos Y,X)
-    const stairPatches: Array<[number, number]> = [
-      [5.3, 5.6],
-      [5.3, 10.6],
-      [10.2, 4.9],
-      [10.2, 11.3],
-    ];
-    // Solo la skin clásica trae escaleras moradas que tapar; Navidad no.
-    for (const [cy, cx] of this.activeTheme.boardSkin === 'navidad' ? [] : stairPatches) {
-      const c = geometricToScreen(cy, cx);
-      const r = 34;
-      const grad = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, r);
-      grad.addColorStop(0, 'rgba(92, 80, 66, 0.92)');
-      grad.addColorStop(0.75, 'rgba(92, 80, 66, 0.75)');
-      grad.addColorStop(1, 'rgba(92, 80, 66, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.ellipse(c.x, c.y, r * 1.25, r * 0.62, 0, 0, Math.PI * 2);
-      ctx.fill();
+  /**
+   * Text rotation per side/team from RECORRIDO-COORDENADAS-POLEANA.md:
+   *  - Azul (left):      +90 deg (top-to-bottom)
+   *  - Rojo (bottom):      0 deg (left-to-right)
+   *  - Amarillo (right): -90 deg (bottom-to-top)
+   *  - Verde (top):      180 deg (right-to-left, de cabeza)
+   */
+  private getOrientationAngleForSide(side: AltLaneSide | PlayerColor): number {
+    switch (side) {
+      case 'left':
+      case 'blue':
+        return Math.PI / 2;
+      case 'bottom':
+      case 'red':
+        return 0;
+      case 'right':
+      case 'yellow':
+        return -Math.PI / 2;
+      case 'top':
+      case 'green':
+        return Math.PI;
     }
-    // Peón quemado sobre la casilla 3 verde (fila1,col7): casilla verde con su 3
-    this.drawGridQuadYX(ctx, 0.04, 6.04, 0.96, 6.96);
-    ctx.fillStyle = COLOR_PALETTE.green.hex;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-    ctx.stroke();
-    const p3 = geometricToScreen(0.5, 6.5);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 15px "JetBrains Mono", monospace';
+  }
+
+  private getPerimeterOrientationAngle(trackIndex: number): number {
+    const q = Math.floor(trackIndex / 15);
+    if (q === 0) return Math.PI / 2; // left / blue
+    if (q === 1) return 0; // bottom / red
+    if (q === 2) return -Math.PI / 2; // right / yellow
+    return Math.PI; // top / green
+  }
+
+  /**
+   * Authoritative coordinate-driven 2.5D board surface rendered strictly from ROWS,
+   * ALT_SAFE_LANES, and SEAT_GEOMETRIES.metaCoordYX while preserving the
+   * Lecumberri 1950 architectural backdrop (walls, towers, courtyard, watchtower/tree).
+   */
+  private drawRepairedBoardSurface(ctx: CanvasRenderingContext2D) {
+    const isNavidad = this.activeTheme.boardSkin === 'navidad';
+    const laneColorBySide: Record<AltLaneSide, PlayerColor> = {
+      left: 'blue',
+      bottom: 'red',
+      right: 'yellow',
+      top: 'green',
+    };
+    const laneTintByColor: Record<PlayerColor, [string, string]> = {
+      blue: isNavidad ? ['#E0F2FE', '#BAE6FD'] : ['#DDEBF7', '#C2D9EC'],
+      red: isNavidad ? ['#FEE2E2', '#FECACA'] : ['#F2DDD9', '#E2C3BD'],
+      yellow: isNavidad ? ['#FEF9C3', '#FEF08A'] : ['#F5ECC9', '#E4D59B'],
+      green: isNavidad ? ['#DCFCE7', '#BBF7D0'] : ['#DCECE0', '#C0DAC7'],
+    };
+
+    ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('3', p3.x, p3.y);
-    // Zonas seguras completas en piedra clara con su número
-    for (const lane of Object.values(ALT_SAFE_LANES)) {
-      lane.centersYX.forEach((c, slot) => {
-        this.drawGridQuadYX(ctx, c.y - 0.46, c.x - 0.46, c.y + 0.46, c.x + 0.46);
-        ctx.fillStyle = 'rgba(232, 220, 195, 0.96)';
+
+    // 1. In Clasico only, erase the burned-in blue pawn head above green '3' and the 4 neon
+    //    purple stair sockets using exact sampled stone colors & solid-core feathered ellipses.
+    if (!isNavidad) {
+      // Soft archway-stone cover over the upper half of the burned-in blue pawn at (0,6)
+      const pawnGrad = ctx.createRadialGradient(598, 152, 4, 598, 152, 24);
+      pawnGrad.addColorStop(0, 'rgba(156, 114, 72, 0.98)');
+      pawnGrad.addColorStop(0.65, 'rgba(148, 108, 68, 0.88)');
+      pawnGrad.addColorStop(1, 'rgba(148, 108, 68, 0)');
+      ctx.fillStyle = pawnGrad;
+      ctx.beginPath();
+      ctx.ellipse(598, 152, 24, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Exact measured bounding boxes on 1344x756 BOARD_CLASICO_DATA_URI:
+      //  TL: x=[492..563] y=[286..351], TR: x=[779..847] y=[286..349]
+      //  BL: x=[479..549] y=[448..514], BR: x=[806..889] y=[445..508]
+      const purpleStairPatches: Array<{
+        cx: number;
+        cy: number;
+        rx: number;
+        ry: number;
+        core: string;
+        edge: string;
+      }> = [
+        { cx: 527, cy: 318, rx: 52, ry: 40, core: 'rgba(128, 104, 80, 1)', edge: 'rgba(116, 94, 72, 0)' },
+        { cx: 813, cy: 317, rx: 52, ry: 40, core: 'rgba(138, 108, 72, 1)', edge: 'rgba(134, 98, 56, 0)' },
+        { cx: 514, cy: 481, rx: 52, ry: 41, core: 'rgba(112, 98, 92, 1)', edge: 'rgba(107, 92, 89, 0)' },
+        { cx: 847, cy: 476, rx: 58, ry: 40, core: 'rgba(96, 80, 70, 1)', edge: 'rgba(88, 72, 62, 0)' },
+      ];
+      for (const p of purpleStairPatches) {
+        ctx.save();
+        ctx.translate(p.cx, p.cy);
+        ctx.scale(p.rx, p.ry);
+        const unitGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        unitGrad.addColorStop(0, p.core);
+        unitGrad.addColorStop(0.76, p.core);
+        unitGrad.addColorStop(1, p.edge);
+        ctx.fillStyle = unitGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(70, 58, 44, 0.8)';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-        const pt = geometricToScreen(c.y, c.x);
-        const depth = 0.82 + (c.y / 16) * 0.3;
-        ctx.fillStyle = '#2A2118';
-        ctx.font = `800 ${(15 * depth).toFixed(1)}px "JetBrains Mono", monospace`;
-        ctx.fillText(String(slot + 1), pt.x, pt.y);
-      });
+        ctx.restore();
+      }
     }
+
+    // 2. Opaque 8-piece Lecumberri stone apron covering the entire outer track, corner bases,
+    //    and safe-lane zone around the central octagonal courtyard (erases 100% of burned-in
+    //    15-row tiles/bases/stray numerals while preserving the octagonal courtyard untouched).
+    const apronTop = geometricToScreen(0, 8);
+    const apronBot = geometricToScreen(16, 8);
+    const apronGrad = ctx.createLinearGradient(apronTop.x, apronTop.y, apronBot.x, apronBot.y);
+    if (isNavidad) {
+      apronGrad.addColorStop(0, '#1E293B');
+      apronGrad.addColorStop(0.5, '#172032');
+      apronGrad.addColorStop(1, '#0F172A');
+    } else {
+      apronGrad.addColorStop(0, '#362D23');
+      apronGrad.addColorStop(0.5, '#2B231B');
+      apronGrad.addColorStop(1, '#221C16');
+    }
+    const apronBorder = isNavidad ? 'rgba(148, 163, 184, 0.32)' : 'rgba(14, 11, 8, 0.85)';
+
+    const apronStrips: Array<[number, number, number, number]> = [
+      [0, 0, 3.05, 16], // top band (perimeter + green/blue tops + top safe lane)
+      [12.95, 0, 16, 16], // bottom band (perimeter + red/yellow bottoms + bottom safe lane)
+      [3.05, 0, 12.95, 3.05], // left band (perimeter + left safe lane)
+      [3.05, 12.95, 12.95, 16], // right band (perimeter + right safe lane)
+    ];
+    for (const [y0, x0, y1, x1] of apronStrips) {
+      this.drawGridQuadYX(ctx, y0, x0, y1, x1);
+      ctx.fillStyle = apronGrad;
+      ctx.fill();
+    }
+    // 4 corner triangles completing the octagonal cutout around base '7' cells
+    const apronTriangles: Array<Array<[number, number]>> = [
+      [[3.05, 3.05], [3.05, 5.2], [5.2, 3.05]], // TL (blue base 7)
+      [[3.05, 12.95], [3.05, 10.8], [5.2, 12.95]], // TR (green base 7)
+      [[12.95, 12.95], [12.95, 10.65], [10.65, 12.95]], // BR (yellow base 7)
+      [[12.95, 3.05], [12.95, 5.35], [10.65, 3.05]], // BL (red base 7)
+    ];
+    for (const tri of apronTriangles) {
+      const a = geometricToScreen(tri[0][0], tri[0][1]);
+      const b = geometricToScreen(tri[1][0], tri[1][1]);
+      const c = geometricToScreen(tri[2][0], tri[2][1]);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.lineTo(c.x, c.y);
+      ctx.closePath();
+      ctx.fillStyle = apronGrad;
+      ctx.fill();
+    }
+
+    // Crisp outer stone frame border & subtle carved inner octagon curb
+    this.drawGridQuadYX(ctx, 0, 0, 16, 16);
+    ctx.strokeStyle = apronBorder;
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    const octRim: Array<[number, number]> = [
+      [3.05, 5.2],
+      [3.05, 10.8],
+      [5.2, 12.95],
+      [10.65, 12.95],
+      [12.95, 10.65],
+      [12.95, 5.35],
+      [10.65, 3.05],
+      [5.2, 3.05],
+    ];
+    ctx.beginPath();
+    octRim.forEach(([yy, xx], idx) => {
+      const pt = geometricToScreen(yy, xx);
+      if (idx === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.closePath();
+    ctx.strokeStyle = isNavidad ? 'rgba(148, 163, 184, 0.45)' : 'rgba(180, 148, 104, 0.35)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // 3. Collect all 116 playable tiles (60 perimeter + 28 corner base + 28 safe lanes)
+    type DrawTile = {
+      sortY: number;
+      cy: number;
+      cx: number;
+      half: number;
+      label: string;
+      angle: number;
+      kind: 'PERIMETER' | 'BASE_CELL' | 'ALT_SAFE_LANE';
+      color: PlayerColor | null;
+      isSafeFrame: boolean;
+      laneColor: PlayerColor | null;
+    };
+
+    const tiles: DrawTile[] = [];
+    for (let y = 0; y < GRID_COUNT; y++) {
+      for (let x = 0; x < GRID_COUNT; x++) {
+        const cell = ROWS[y][x];
+        if (cell.kind === 'PERIMETER' && cell.trackIndex !== null) {
+          tiles.push({
+            sortY: cell.centerY,
+            cy: cell.centerY,
+            cx: cell.centerX,
+            half: 0.455,
+            label: cell.label,
+            angle: this.getPerimeterOrientationAngle(cell.trackIndex),
+            kind: 'PERIMETER',
+            color: cell.color,
+            isSafeFrame: cell.isSafe && cell.color !== null,
+            laneColor: null,
+          });
+        } else if (cell.kind === 'BASE_CELL' && cell.color) {
+          tiles.push({
+            sortY: cell.centerY,
+            cy: cell.centerY,
+            cx: cell.centerX,
+            half: 0.45,
+            label: cell.label,
+            angle: this.getOrientationAngleForSide(cell.color),
+            kind: 'BASE_CELL',
+            color: cell.color,
+            isSafeFrame: false,
+            laneColor: null,
+          });
+        } else if (cell.kind === 'ALT_SAFE_LANE' && cell.altLane) {
+          const laneColor = laneColorBySide[cell.altLane.side];
+          tiles.push({
+            sortY: cell.centerY,
+            cy: cell.centerY,
+            cx: cell.centerX,
+            half: 0.45,
+            label: cell.label,
+            angle: this.getOrientationAngleForSide(cell.altLane.side),
+            kind: 'ALT_SAFE_LANE',
+            color: null,
+            isSafeFrame: false,
+            laneColor,
+          });
+        }
+      }
+    }
+
+    // Back-to-front painter's order so 2.5D stone bevel skirts layer accurately
+    tiles.sort((a, b) => a.sortY - b.sortY);
+
+    for (const t of tiles) {
+      const y0 = t.cy - t.half;
+      const x0 = t.cx - t.half;
+      const y1 = t.cy + t.half;
+      const x1 = t.cx + t.half;
+      const depth = 0.8 + (t.cy / 16) * 0.34;
+      const skirtPx = 2.6 * depth;
+
+      const p0 = geometricToScreen(y0, x0);
+      const p1 = geometricToScreen(y0, x1);
+      const p2 = geometricToScreen(y1, x1);
+      const p3 = geometricToScreen(y1, x0);
+
+      // 2.5D front vertical skirt
+      ctx.beginPath();
+      ctx.moveTo(p3.x, p3.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p2.x, p2.y + skirtPx);
+      ctx.lineTo(p3.x, p3.y + skirtPx);
+      ctx.closePath();
+      if (t.color) {
+        ctx.fillStyle = COLOR_PALETTE[t.color].darkHex;
+      } else if (t.laneColor) {
+        ctx.fillStyle = COLOR_PALETTE[t.laneColor].darkHex;
+      } else {
+        ctx.fillStyle = isNavidad ? '#94A3B8' : '#8A7B64';
+      }
+      ctx.fill();
+
+      // Top face fill
+      this.drawGridQuadYX(ctx, y0, x0, y1, x1);
+      const grad = ctx.createLinearGradient(p0.x, p0.y, p3.x, p3.y);
+      if (t.color) {
+        const pal = COLOR_PALETTE[t.color];
+        grad.addColorStop(0, pal.hex);
+        grad.addColorStop(1, pal.darkHex);
+      } else if (t.laneColor) {
+        const [topHex, botHex] = laneTintByColor[t.laneColor];
+        grad.addColorStop(0, topHex);
+        grad.addColorStop(1, botHex);
+      } else if (isNavidad) {
+        grad.addColorStop(0, '#F1F5F9');
+        grad.addColorStop(1, '#CBD5E1');
+      } else {
+        grad.addColorStop(0, '#EFE4CC');
+        grad.addColorStop(1, '#D3C19C');
+      }
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Outer border
+      ctx.strokeStyle = t.laneColor
+        ? COLOR_PALETTE[t.laneColor].hex
+        : isNavidad && !t.color
+          ? 'rgba(100, 116, 139, 0.85)'
+          : 'rgba(32, 26, 20, 0.82)';
+      ctx.lineWidth = t.laneColor ? 1.55 : t.isSafeFrame ? 1.35 : 1.0;
+      ctx.stroke();
+
+      // Inner bevel highlight (or safe double-line frame for colored 9 / X / 3 tiles)
+      if (t.isSafeFrame) {
+        this.drawGridQuadYX(ctx, y0 + 0.08, x0 + 0.08, y1 - 0.08, x1 - 0.08);
+        ctx.strokeStyle =
+          t.color === 'yellow' ? 'rgba(40, 28, 8, 0.45)' : 'rgba(255, 255, 255, 0.48)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y + 0.6);
+        ctx.lineTo(p1.x, p1.y + 0.6);
+        ctx.strokeStyle = isNavidad
+          ? 'rgba(255, 255, 255, 0.65)'
+          : 'rgba(255, 250, 235, 0.35)';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
+
+      // Rotated authoritative numeral/label
+      const pt = geometricToScreen(t.cy, t.cx);
+      const isTwoDigit = t.label.length >= 2;
+      const fontSize = (isTwoDigit ? 11.4 : 13.6) * depth;
+      const isYellowTile = t.color === 'yellow';
+      const textFill = t.color
+        ? isYellowTile
+          ? '#1E1605'
+          : '#FFFFFF'
+        : t.laneColor
+          ? '#1E1B18'
+          : '#241C14';
+      const textOutline = t.color
+        ? isYellowTile
+          ? 'rgba(254, 249, 195, 0.65)'
+          : 'rgba(15, 23, 42, 0.65)'
+        : 'rgba(255, 255, 255, 0.35)';
+
+      ctx.save();
+      ctx.translate(pt.x, pt.y + 0.3);
+      ctx.rotate(t.angle);
+      ctx.font = `900 ${fontSize.toFixed(1)}px "JetBrains Mono", monospace`;
+      ctx.strokeStyle = textOutline;
+      ctx.lineWidth = t.color ? 1.8 : 1.0;
+      ctx.strokeText(t.label, 0, 0);
+      ctx.fillStyle = textFill;
+      ctx.fillText(t.label, 0, 0);
+      ctx.restore();
+    }
+
+    // 4. Draw 4 bronze/gold META medallions with thick team-colored rings on courtyard corners
+    const seatOrder: Array<0 | 1 | 2 | 3> = [0, 1, 2, 3];
+    for (const seatIdx of seatOrder) {
+      const seat = SEAT_GEOMETRIES[seatIdx];
+      const pal = COLOR_PALETTE[seat.color];
+      const pt = geometricToScreen(seat.metaCoordYX.y, seat.metaCoordYX.x);
+      const depth = 0.86 + (seat.metaCoordYX.y / 16) * 0.24;
+      const rx = 28 * depth;
+      const ry = 16.5 * depth;
+
+      // Grounded drop shadow
+      ctx.fillStyle = 'rgba(10, 8, 6, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y + 5.5 * depth, rx * 1.06, ry * 1.06, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3D team-colored outer rim skirt
+      ctx.fillStyle = pal.darkHex;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y + 3.6 * depth, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Top team-colored outer ring
+      ctx.fillStyle = pal.hex;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20, 16, 12, 0.82)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Brushed bronze/gold inner medallion disc
+      const discGrad = ctx.createRadialGradient(
+        pt.x - rx * 0.22,
+        pt.y - ry * 0.28,
+        1.5,
+        pt.x,
+        pt.y,
+        rx * 0.78
+      );
+      discGrad.addColorStop(0, '#FEF08A');
+      discGrad.addColorStop(0.58, '#D97706');
+      discGrad.addColorStop(1, '#78350F');
+      ctx.fillStyle = discGrad;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y, rx * 0.76, ry * 0.76, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 248, 210, 0.65)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      // Crisp 5-point metallic star
+      this.drawStarPath(ctx, pt.x, pt.y - 0.6, rx * 0.44, rx * 0.19, 0.62);
+      ctx.fillStyle = '#FFFBEB';
+      ctx.fill();
+      ctx.strokeStyle = '#78350F';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
@@ -874,18 +1138,30 @@ export class LecumberriCanvasRenderer {
       ctx.restore();
     }
 
-    // Subtle classic safe markers on X / 3 / 9 tiles from ROWS
-    CLASSIC_SAFE_TRACK_INDICES.forEach((idx) => {
-      const g = TRACK_GRID_COORDS[idx];
-      const cell = ROWS[g.y][g.x];
-      if (cell.label === 'X' || cell.label === '3') {
-        const pal = cell.color ? COLOR_PALETTE[cell.color] : null;
-        this.drawGridQuadYX(ctx, g.y + 0.14, g.x + 0.14, g.y + 0.86, g.x + 0.86);
-        ctx.strokeStyle = pal ? `${pal.hex}AA` : 'rgba(241,237,228,0.3)';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-      }
-    });
+    // Active team X pulse when a legal SACAR move is available
+    const activePlayer = state.players[state.currentPlayerIdx];
+    const canSacar =
+      state.phase === 'SELECCIONANDO_REO' &&
+      activePlayer &&
+      state.legalMoves.some((m) => m.priorityTier === 'SACAR');
+    if (activePlayer && canSacar) {
+      const seat = SEAT_GEOMETRIES[activePlayer.seatIndex];
+      const pal = COLOR_PALETTE[activePlayer.color];
+      const pulse = 0.45 + 0.5 * Math.sin(this.time * 6.0);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      this.drawGridQuadYX(
+        ctx,
+        seat.salidaCoordYX.y + 0.05,
+        seat.salidaCoordYX.x + 0.05,
+        seat.salidaCoordYX.y + 0.95,
+        seat.salidaCoordYX.x + 0.95
+      );
+      ctx.strokeStyle = pal.hex;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   /**
@@ -949,7 +1225,7 @@ export class LecumberriCanvasRenderer {
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
 
-    const originTag = geometricToScreen(-0.42, -0.52);
+    const originTag = geometricToScreen(-0.34, -0.52);
     ctx.fillStyle = 'rgba(8, 13, 22, 0.86)';
     ctx.beginPath();
     ctx.roundRect(originTag.x - 16, originTag.y - 7, 32, 14, 3);
@@ -962,7 +1238,7 @@ export class LecumberriCanvasRenderer {
     ctx.fillText('(Y,X)', originTag.x, originTag.y + 0.5);
 
     for (let x = 0; x < GRID_COUNT; x++) {
-      const p = geometricToScreen(-0.38, x + 0.5);
+      const p = geometricToScreen(-0.30, x + 0.5);
       ctx.fillStyle = 'rgba(8, 13, 22, 0.82)';
       ctx.beginPath();
       ctx.roundRect(p.x - 8, p.y - 6, 16, 12, 2.5);
@@ -1031,7 +1307,13 @@ export class LecumberriCanvasRenderer {
 
         // Subtle perspective frame per logical cell type
         if (cell.kind === 'ALT_SAFE_LANE') {
-          this.drawGridQuadYX(ctx, y + 0.08, x + 0.08, y + 0.92, x + 0.92);
+          this.drawGridQuadYX(
+            ctx,
+            cell.centerY - 0.44,
+            cell.centerX - 0.44,
+            cell.centerY + 0.44,
+            cell.centerX + 0.44
+          );
           ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
           ctx.fill();
           ctx.strokeStyle = 'rgba(52, 211, 153, 0.6)';
@@ -1197,7 +1479,17 @@ export class LecumberriCanvasRenderer {
       const { y, x } = this.hoveredCoord;
       const cell = ROWS[y]?.[x];
       if (cell) {
-        this.drawGridQuadYX(ctx, y, x, y + 1, x + 1);
+        if (cell.kind === 'ALT_SAFE_LANE') {
+          this.drawGridQuadYX(
+            ctx,
+            cell.centerY - 0.5,
+            cell.centerX - 0.5,
+            cell.centerY + 0.5,
+            cell.centerX + 0.5
+          );
+        } else {
+          this.drawGridQuadYX(ctx, y, x, y + 1, x + 1);
+        }
         ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
         ctx.fill();
         ctx.strokeStyle = '#38BDF8';

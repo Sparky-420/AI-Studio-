@@ -26,17 +26,17 @@ export const META_STEP = 62;
 /**
  * Exact 4 outer corners of the 16x16 grid inside the 1344x756 Lecumberri interface.
  * Convention strictly (Y, X):
- * Imagen de Daniel (lecumberri-board-daniel.jpg) sembrada bajo la malla:
- *   (Y=0, X=0)   -> (181, 162) Top-Left
- *   (Y=0, X=16)  -> (1162, 162) Top-Right
- *   (Y=16, X=16) -> (1235, 678) Bottom-Right
- *   (Y=16, X=0)  -> (113, 678) Bottom-Left
+ * Imagen de Daniel (lecumberri-board-clasico/navidad) sembrada bajo la malla:
+ *   (Y=0, X=0)   -> (259, 159) Top-Left
+ *   (Y=0, X=16)  -> (1082, 159) Top-Right
+ *   (Y=16, X=16) -> (1245, 681) Bottom-Right
+ *   (Y=16, X=0)  -> (117, 681) Bottom-Left
  */
 const GRID_CORNERS_YX: Array<{ y: number; x: number; sx: number; sy: number }> = [
-  { y: 0, x: 0, sx: 181, sy: 162 },
-  { y: 0, x: 16, sx: 1162, sy: 162 },
-  { y: 16, x: 16, sx: 1235, sy: 678 },
-  { y: 16, x: 0, sx: 113, sy: 678 },
+  { y: 0, x: 0, sx: 259, sy: 159 },
+  { y: 0, x: 16, sx: 1082, sy: 159 },
+  { y: 16, x: 16, sx: 1245, sy: 681 },
+  { y: 16, x: 0, sx: 117, sy: 681 },
 ];
 
 function solveHomographyYX(): number[] {
@@ -484,6 +484,7 @@ export interface SeatGeometry {
   courtyardExitGateYX: GeometricPointYX; // Open octagonal fence perimeter exit point toward Salida
   courtyardEscapeWaypointsYX: readonly GeometricPointYX[]; // Courtyard exit path from central courtyard toward Salida (avoids watchtower)
   casaCoords: GeometricPointYX[]; // casa 1..7 en celdas lógicas (Y,X); pasos 55..61
+  metaCoordYX: GeometricPointYX; // centro geométrico continuo (0..16) del medallón META
 }
 
 export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
@@ -510,6 +511,7 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 6.5, x: 2.5 },
     ],
     casaCoords: [{y:1,x:1},{y:1,x:2},{y:2,x:1},{y:2,x:2},{y:2,x:3},{y:3,x:2},{y:3,x:3}], // casa 1..7 (celdas lógicas Y,X)
+    metaCoordYX: { y: 5.5, x: 5.5 }, // 1-idx (6,6) META azul
   },
   // Seat 1: Equipo Verde — salida en su X, casa en su esquina
   1: {
@@ -534,6 +536,7 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 2.5, x: 9.5 },
     ],
     casaCoords: [{y:1,x:14},{y:2,x:14},{y:1,x:13},{y:2,x:13},{y:3,x:13},{y:2,x:12},{y:3,x:12}], // casa 1..7 (celdas lógicas Y,X)
+    metaCoordYX: { y: 5.5, x: 10.5 }, // 1-idx (6,11) META verde
   },
   // Seat 2: Equipo Amarillo — salida en su X, casa en su esquina
   2: {
@@ -558,6 +561,7 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 9.5, x: 13.5 },
     ],
     casaCoords: [{y:14,x:14},{y:14,x:13},{y:13,x:14},{y:13,x:13},{y:13,x:12},{y:12,x:13},{y:12,x:12}], // casa 1..7 (celdas lógicas Y,X)
+    metaCoordYX: { y: 10.5, x: 10.5 }, // 1-idx (11,11) META amarillo
   },
   // Seat 3: Equipo Rojo — salida en su X, casa en su esquina
   3: {
@@ -582,6 +586,7 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
       { y: 13.5, x: 6.5 },
     ],
     casaCoords: [{y:14,x:1},{y:13,x:1},{y:14,x:2},{y:13,x:2},{y:12,x:2},{y:13,x:3},{y:12,x:3}], // casa 1..7 (celdas lógicas Y,X)
+    metaCoordYX: { y: 10.5, x: 5.5 }, // 1-idx (11,6) META rojo
   },
 };
 
@@ -760,6 +765,7 @@ export function getCasaMetaCell(seatIndex: 0 | 1 | 2 | 3): {
   casaEntryTrackIndex: number;
   casaCoords: readonly GeometricPointYX[];
   casa7CoordYX: GridCoordYX;
+  metaCoordYX: GeometricPointYX;
 } {
   const seat = SEAT_GEOMETRIES[seatIndex];
   const last = seat.casaCoords[seat.casaCoords.length - 1];
@@ -767,6 +773,7 @@ export function getCasaMetaCell(seatIndex: 0 | 1 | 2 | 3): {
     casaEntryTrackIndex: seat.casaEntryIndex,
     casaCoords: seat.casaCoords,
     casa7CoordYX: { y: Math.floor(last.y), x: Math.floor(last.x) },
+    metaCoordYX: seat.metaCoordYX,
   };
 }
 
@@ -795,6 +802,9 @@ export function getTokenGridPoint(
   if (stepsWalked <= MAX_TRACK_STEPS) {
     const trackIdx = (seat.salidaIndex + stepsWalked) % 60;
     return TRACK_GRID_COORDS[trackIdx];
+  }
+  if (stepsWalked >= META_STEP) {
+    return { y: seat.metaCoordYX.y - 0.5, x: seat.metaCoordYX.x - 0.5 }; // logicalToScreen suma 0.5 -> centro medallón META
   }
   const casaIdx = Math.max(0, Math.min(6, stepsWalked - (MAX_TRACK_STEPS + 1)));
   return seat.casaCoords[casaIdx];
@@ -844,4 +854,23 @@ export function getCoordYXForTrackIndex(trackIndex: number): GridCoordYX {
 
 export function isTrackIndexSafe(trackIndex: number): boolean {
   return CLASSIC_SAFE_TRACK_INDICES.has(trackIndex);
+}
+
+/**
+ * Resolves the authoritative MatrixCell under a continuous geometric (Y, X) point,
+ * prioritizing half-cell-shifted ALT_SAFE_LANE tiles (slots 2..6) before integer floor lookup.
+ */
+export function getCellAtGeometricYX(y: number, x: number): MatrixCell | null {
+  if (y < 0 || y >= GRID_COUNT || x < 0 || x >= GRID_COUNT) return null;
+  for (const lane of Object.values(ALT_SAFE_LANES)) {
+    for (let slot = 0; slot < lane.centersYX.length; slot++) {
+      const c = lane.centersYX[slot];
+      if (Math.abs(y - c.y) <= 0.5 && Math.abs(x - c.x) <= 0.5) {
+        const coord = lane.coordsYX[slot];
+        return ROWS[coord.y]?.[coord.x] ?? null;
+      }
+    }
+  }
+  const logical = geometricToLogical(y, x);
+  return ROWS[logical.y]?.[logical.x] ?? null;
 }

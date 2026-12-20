@@ -15,6 +15,7 @@ import {
   TRACK_GRID_COORDS,
   geometricToLogical,
   geometricToScreen,
+  getCellAtGeometricYX,
   getColored3CellForColor,
   getCoordYXForTrackIndex,
   getCourtyardAnchorYX,
@@ -174,10 +175,10 @@ test('3. Conversiones geométrica <-> lógica <-> pantalla son inversas y respet
   const tr = geometricToScreen(0, 16);
   const br = geometricToScreen(16, 16);
   const bl = geometricToScreen(16, 0);
-  assert.ok(Math.hypot(tl.x - 181, tl.y - 162) < 0.01);
-  assert.ok(Math.hypot(tr.x - 1162, tr.y - 162) < 0.01);
-  assert.ok(Math.hypot(br.x - 1235, br.y - 678) < 0.01);
-  assert.ok(Math.hypot(bl.x - 113, bl.y - 678) < 0.01);
+  assert.ok(Math.hypot(tl.x - 259, tl.y - 159) < 0.01);
+  assert.ok(Math.hypot(tr.x - 1082, tr.y - 159) < 0.01);
+  assert.ok(Math.hypot(br.x - 1245, br.y - 681) < 0.01);
+  assert.ok(Math.hypot(bl.x - 117, bl.y - 681) < 0.01);
 
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
@@ -286,6 +287,12 @@ test('6-7. Rutas interiores seguras 1..7 son continuas y conectan bifurcación 1
       assert.ok(manhattan >= 1 && manhattan <= 2, `Paso inválido en ruta segura ${spec.side}`);
       assert.equal(ROWS[c1.y][c1.x].isSafe, true);
     }
+    spec.centersYX.forEach((center, slot) => {
+      const hit = getCellAtGeometricYX(center.y, center.x);
+      assert.equal(hit?.kind, 'ALT_SAFE_LANE');
+      assert.equal(hit?.altLane?.side, spec.side);
+      assert.equal(hit?.altLane?.slot, slot);
+    });
   }
 });
 
@@ -1288,4 +1295,251 @@ for (const seat of [0,1,2,3] as const) {
 }
 console.log('PASS: 17. La fuga sale directo a la X, nunca por las casillas de casa/meta');
 passed++;
+
+test('18. Recorrido autoritativo paso a paso: Verde 71, Amarillo 71, Azul 62, Rojo 62 y META en medallón', () => {
+  const c = (r: number, col: number) => ({ y: r - 1, x: col - 1 });
+  const sc = (y: number, x: number) => ({ y, x });
+
+  const expectedByColor: Record<
+    PlayerColor,
+    { seat: 0 | 1 | 2 | 3; totalSteps: number; seq: Array<{ y: number; x: number }>; meta1Idx: [number, number] }
+  > = {
+    green: {
+      seat: 1,
+      totalSteps: 71,
+      meta1Idx: [6, 11],
+      seq: [
+        c(1,10), c(1,9), c(1,8), c(1,7), c(1,6), c(1,5), c(1,4), c(1,3), c(1,2), c(1,1),
+        c(2,1), c(3,1), c(4,1), c(5,1), c(6,1),
+        sc(5.5,1.5), sc(6,2.5), sc(7,2.5), sc(8,2.5), sc(9,2.5), sc(10,2.5), sc(10.5,1.5),
+        c(11,1), c(12,1), c(13,1), c(14,1), c(15,1), c(16,1),
+        c(16,2), c(16,3), c(16,4), c(16,5), c(16,6),
+        sc(14.5,5.5), sc(13.5,6), sc(13.5,7), sc(13.5,8), sc(13.5,9), sc(13.5,10), sc(14.5,10.5),
+        c(16,11), c(16,12), c(16,13), c(16,14), c(16,15), c(16,16),
+        c(15,16), c(14,16), c(13,16), c(12,16), c(11,16),
+        sc(10.5,14.5), sc(10,13.5), sc(9,13.5), sc(8,13.5), sc(7,13.5), sc(6,13.5), sc(5.5,14.5),
+        c(6,16), c(5,16), c(4,16), c(3,16), c(2,16), c(1,16),
+        c(2,15), c(3,15), c(2,14), c(3,14), c(4,14), c(3,13), c(4,13),
+        sc(5.5,10.5),
+      ],
+    },
+    yellow: {
+      seat: 2,
+      totalSteps: 71,
+      meta1Idx: [11, 11],
+      seq: [
+        c(10,16), c(9,16), c(8,16), c(7,16), c(6,16), c(5,16), c(4,16), c(3,16), c(2,16), c(1,16),
+        c(1,15), c(1,14), c(1,13), c(1,12), c(1,11),
+        sc(1.5,10.5), sc(2.5,10), sc(2.5,9), sc(2.5,8), sc(2.5,7), sc(2.5,6), sc(1.5,5.5),
+        c(1,6), c(1,5), c(1,4), c(1,3), c(1,2), c(1,1),
+        c(2,1), c(3,1), c(4,1), c(5,1), c(6,1),
+        sc(5.5,1.5), sc(6,2.5), sc(7,2.5), sc(8,2.5), sc(9,2.5), sc(10,2.5), sc(10.5,1.5),
+        c(11,1), c(12,1), c(13,1), c(14,1), c(15,1), c(16,1),
+        c(16,2), c(16,3), c(16,4), c(16,5), c(16,6),
+        sc(14.5,5.5), sc(13.5,6), sc(13.5,7), sc(13.5,8), sc(13.5,9), sc(13.5,10), sc(14.5,10.5),
+        c(16,11), c(16,12), c(16,13), c(16,14), c(16,15), c(16,16),
+        c(15,15), c(15,14), c(14,15), c(14,14), c(14,13), c(13,14), c(13,13),
+        sc(10.5,10.5),
+      ],
+    },
+    blue: {
+      seat: 0,
+      totalSteps: 62,
+      meta1Idx: [6, 6],
+      seq: [
+        c(7,1), c(8,1), c(9,1), c(10,1), c(11,1), c(12,1), c(13,1), c(14,1), c(15,1), c(16,1),
+        c(16,2), c(16,3), c(16,4), c(16,5), c(16,6), c(16,7), c(16,8), c(16,9), c(16,10), c(16,11),
+        c(16,12), c(16,13), c(16,14), c(16,15), c(16,16),
+        c(15,16), c(14,16), c(13,16), c(12,16), c(11,16), c(10,16), c(9,16), c(8,16), c(7,16), c(6,16),
+        c(5,16), c(4,16), c(3,16), c(2,16), c(1,16),
+        c(1,15), c(1,14), c(1,13), c(1,12), c(1,11), c(1,10), c(1,9), c(1,8), c(1,7), c(1,6),
+        c(1,5), c(1,4), c(1,3), c(1,2), c(1,1),
+        c(2,2), c(2,3), c(3,2), c(3,3), c(3,4), c(4,3), c(4,4),
+        sc(5.5,5.5),
+      ],
+    },
+    red: {
+      seat: 3,
+      totalSteps: 62,
+      meta1Idx: [11, 6],
+      seq: [
+        c(16,7), c(16,8), c(16,9), c(16,10), c(16,11), c(16,12), c(16,13), c(16,14), c(16,15), c(16,16),
+        c(15,16), c(14,16), c(13,16), c(12,16), c(11,16), c(10,16), c(9,16), c(8,16), c(7,16), c(6,16),
+        c(5,16), c(4,16), c(3,16), c(2,16), c(1,16),
+        c(1,15), c(1,14), c(1,13), c(1,12), c(1,11), c(1,10), c(1,9), c(1,8), c(1,7), c(1,6),
+        c(1,5), c(1,4), c(1,3), c(1,2), c(1,1),
+        c(2,1), c(3,1), c(4,1), c(5,1), c(6,1), c(7,1), c(8,1), c(9,1), c(10,1), c(11,1),
+        c(12,1), c(13,1), c(14,1), c(15,1), c(16,1),
+        c(15,2), c(14,2), c(15,3), c(14,3), c(13,3), c(14,4), c(13,4),
+        sc(10.5,5.5),
+      ],
+    },
+  };
+
+  function buildActualRoute(seatIdx: 0 | 1 | 2 | 3, takeSafeLanes: boolean): Array<{ y: number; x: number }> {
+    const seat = SEAT_GEOMETRIES[seatIdx];
+    const out: Array<{ y: number; x: number }> = [];
+    let s = 0;
+    while (s <= MAX_TRACK_STEPS) {
+      const trackIdx = (seat.salidaIndex + s) % 60;
+      const coord = TRACK_GRID_COORDS[trackIdx];
+      out.push({ y: coord.y, x: coord.x });
+      const laneSide = BIFURCATION_BY_TRACK[trackIdx];
+      if (takeSafeLanes && laneSide && trackIdx !== seat.altEntryIndex) {
+        const spec = ALT_SAFE_LANES[laneSide];
+        for (const center of spec.centersYX) {
+          out.push({ y: center.y, x: center.x });
+        }
+        s += 5; // convergence '4' is 5 track steps ahead of '14' (14->X->1->2->3->4)
+        continue;
+      }
+      s += 1;
+    }
+    for (const casa of seat.casaCoords) {
+      out.push({ y: casa.y, x: casa.x });
+    }
+    const metaGp = getTokenGridPoint(seatIdx, 0, META_STEP, null, false);
+    out.push({ y: metaGp.y + 0.5, x: metaGp.x + 0.5 });
+    return out;
+  }
+
+  for (const color of ['green', 'yellow', 'blue', 'red'] as const) {
+    const exp = expectedByColor[color];
+    const useSafe = exp.totalSteps === 71;
+    const actual = buildActualRoute(exp.seat, useSafe);
+    assert.equal(actual.length - 1, exp.totalSteps, `${color}: debe tener ${exp.totalSteps} pasos exactos`);
+    assert.deepEqual(actual, exp.seq, `${color}: ruta paso a paso debe coincidir exactamente con el documento`);
+
+    const metaInfo = getCasaMetaCell(exp.seat);
+    assert.deepEqual(metaInfo.metaCoordYX, { y: exp.meta1Idx[0] - 0.5, x: exp.meta1Idx[1] - 0.5 });
+    assert.deepEqual(
+      getTokenWorldPoint(exp.seat, 0, META_STEP, 0, null, false),
+      geometricToScreen(exp.meta1Idx[0] - 0.5, exp.meta1Idx[1] - 0.5)
+    );
+    assert.notDeepEqual(
+      getTokenWorldPoint(exp.seat, 0, META_STEP, 0, null, false),
+      getTokenWorldPoint(exp.seat, 0, 61, 0, null, false)
+    );
+  }
+
+  assert.equal(buildActualRoute(0, false).length - 1, 62);
+  assert.equal(buildActualRoute(0, true).length - 1, 71);
+  assert.deepEqual(SEAT_GEOMETRIES[1].casaCoords[4], { y: 3, x: 13 });
+  assert.deepEqual(SEAT_GEOMETRIES[1].casaCoords[5], { y: 2, x: 12 });
+  assert.equal(ROWS[3][13].label, '5');
+  assert.equal(ROWS[3][13].color, 'green');
+  assert.equal(ROWS[2][12].label, '6');
+  assert.equal(ROWS[2][12].color, 'green');
+});
+
+test('19. Reglas clave en los 4 colores: liberaciones (suma 6, 6+3, 6+6, 6 solo), bifurcación 14->4, nunca propia zona segura y captura', () => {
+  const colors: PlayerColor[] = ['blue', 'red', 'yellow', 'green'];
+  const ownSideByColor: Record<PlayerColor, string> = {
+    blue: 'left',
+    red: 'bottom',
+    yellow: 'right',
+    green: 'top',
+  };
+
+  for (const color of colors) {
+    for (const pair of [[1, 5], [2, 4], [3, 3]] as Array<[number, number]>) {
+      const st = makeReadyState(make4PlayerSetup(), color);
+      const r = resolveDiceRoll(st, pair);
+      assert.ok(r.nextState.legalMoves.some((m) => m.priorityTier === 'SACAR' && m.toSteps === 0),
+        `${color} suma ${pair.join('+')} debe liberar a X`);
+    }
+
+    {
+      const st = makeReadyState(make4PlayerSetup(), color);
+      const seat = SEAT_GEOMETRIES[st.players[st.currentPlayerIdx].seatIndex];
+      const r = resolveDiceRoll(st, [6, 3]);
+      assert.ok(r.nextState.legalMoves.some((m) => m.kind === 'ESCAPE_6_3' && m.toSteps === 3 && m.toTrackIndex === seat.colored3Index),
+        `${color} 6+3 debe liberar al 3 de color`);
+    }
+
+    {
+      const st = makeReadyState(make4PlayerSetup(), color);
+      const r = resolveDiceRoll(st, [6, 6]);
+      assert.ok(r.nextState.legalMoves.some((m) => m.kind === 'ESCAPE_DOUBLE6_PAIR' && m.toSteps === 0),
+        `${color} 6+6 debe ofrecer torre de 2 en X`);
+      assert.ok(r.nextState.legalMoves.some((m) => m.kind === 'ESCAPE_DOUBLE6_ADV6' && m.toSteps === 6),
+        `${color} 6+6 debe ofrecer 1 solo reo hasta casilla 6`);
+    }
+
+    {
+      const st = makeReadyState(make4PlayerSetup(), color);
+      const r = resolveDiceRoll(st, [6, 1]);
+      assert.equal(r.nextState.legalMoves.length, 0, `${color} un 6 solo no debe liberar`);
+    }
+
+    {
+      const st = makeReadyState(make4PlayerSetup(), color);
+      const pIdx = st.currentPlayerIdx;
+      const seat = SEAT_GEOMETRIES[st.players[pIdx].seatIndex];
+      st.players[pIdx].tokens[0].prisonState = 'EN_CIRCUITO';
+      st.players[pIdx].tokens[0].location = 'TRACK';
+      st.players[pIdx].tokens[0].stepsWalked = 52;
+      st.players[pIdx].tokens[0].trackIndex = (seat.salidaIndex + 52) % 60;
+      const r = resolveDiceRoll(st, [2, 3]);
+      assert.ok(!r.nextState.legalMoves.some((m) => m.toAltLane?.side === ownSideByColor[color]),
+        `${color} nunca debe entrar a su propia zona segura`);
+    }
+
+    {
+      const st = makeReadyState(make4PlayerSetup(), color);
+      const pIdx = st.currentPlayerIdx;
+      const seat = SEAT_GEOMETRIES[st.players[pIdx].seatIndex];
+      for (let ti = 1; ti < st.players[pIdx].tokens.length; ti++) {
+        st.players[pIdx].tokens[ti].prisonState = 'LIBRE';
+        st.players[pIdx].tokens[ti].location = 'META';
+        st.players[pIdx].tokens[ti].stepsWalked = META_STEP;
+      }
+      for (const offset14 of [14, 29, 44]) {
+        const bifIdx = (seat.salidaIndex + offset14) % 60;
+        const expectedSide = BIFURCATION_BY_TRACK[bifIdx];
+        assert.ok(expectedSide && expectedSide !== ownSideByColor[color]);
+        st.players[pIdx].tokens[0].prisonState = 'EN_CIRCUITO';
+        st.players[pIdx].tokens[0].location = 'TRACK';
+        st.players[pIdx].tokens[0].stepsWalked = offset14;
+        st.players[pIdx].tokens[0].trackIndex = bifIdx;
+        st.players[pIdx].tokens[0].altLane = null;
+        const r = resolveDiceRoll(st, [1, 5]);
+        assert.ok(
+          r.nextState.legalMoves.some((m) => m.kind === 'ENTER_ALT_LANE' && m.toAltLane?.side === expectedSide && m.toAltLane.slot === 0),
+          `${color} en 14 (step ${offset14}) debe permitir entrar a zona segura ${expectedSide}`
+        );
+        assert.ok(
+          r.nextState.legalMoves.some((m) => m.kind === 'ADVANCE' && m.toTrackIndex === (bifIdx + 5) % 60),
+          `${color} en 14 (step ${offset14}) debe permitir seguir recto hasta el 4`
+        );
+      }
+    }
+
+    {
+      const st = makeReadyState(make4PlayerSetup(), color);
+      const pIdx = st.currentPlayerIdx;
+      const rivalIdx = (pIdx + 1) % st.players.length;
+      const seat = SEAT_GEOMETRIES[st.players[pIdx].seatIndex];
+      const rivalSeat = SEAT_GEOMETRIES[st.players[rivalIdx].seatIndex];
+      const targetTrack = (seat.salidaIndex + 4) % 60;
+      assert.equal(isTrackIndexSafe(targetTrack), false);
+      st.players[pIdx].tokens[0].prisonState = 'EN_CIRCUITO';
+      st.players[pIdx].tokens[0].location = 'TRACK';
+      st.players[pIdx].tokens[0].stepsWalked = 1;
+      st.players[pIdx].tokens[0].trackIndex = (seat.salidaIndex + 1) % 60;
+      st.players[rivalIdx].tokens[0].prisonState = 'EN_CIRCUITO';
+      st.players[rivalIdx].tokens[0].location = 'TRACK';
+      st.players[rivalIdx].tokens[0].trackIndex = targetTrack;
+      st.players[rivalIdx].tokens[0].stepsWalked = (targetTrack - rivalSeat.salidaIndex + 60) % 60;
+      const r = resolveDiceRoll(st, [3, 2]);
+      const capMove = r.nextState.legalMoves.find((m) => m.willCaptureTokenIds.includes(st.players[rivalIdx].tokens[0].id));
+      assert.ok(capMove, `${color} debe detectar captura legal en casilla ${targetTrack}`);
+      const res = applyMoveOption(r.nextState, capMove!);
+      assert.equal(res.nextState.players[rivalIdx].tokens[0].location, 'CELDA');
+      assert.equal(res.nextState.players[rivalIdx].tokens[0].prisonState, 'ENCARCELADO');
+      assert.equal(res.nextState.players[rivalIdx].tokens[0].stepsWalked, -1);
+    }
+  }
+});
+
 console.log(`\nALL ${passed} POLEANA AUDIT TESTS PASSED!`);
