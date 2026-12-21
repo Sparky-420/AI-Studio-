@@ -805,26 +805,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
       className={`${texClass} relative flex h-[100dvh] w-full flex-col overflow-hidden select-none`}
       style={{ backgroundColor: theme.bg, color: theme.text }}
     >
-      {/* Subtle seamless Lecumberri ambient night frame around side HUDs */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <img
-          src={theme.boardSkinUrl}
-          alt=""
-          draggable={false}
-          className="h-full w-full object-cover object-center opacity-22 blur-[3px] scale-105"
-          style={{ filter: theme.boardFilter }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{ backgroundColor: theme.boardTint }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background: `radial-gradient(circle at 50% 50%, ${theme.bg}61 0%, ${theme.bg}EB 85%)`,
-          }}
-        />
-      </div>
+      {/* Clean solid background behind HUDs */}
 
       {/* PORTRAIT FALLBACK (Clear Orientation Prompt + Non-Overlapping Vertical Layout) */}
       {!isLandscape && (
@@ -1004,17 +985,6 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                   height: INTERFACE_H,
                 }}
               >
-                <img
-                  src={theme.boardSkinUrl}
-                  alt="Tablero de Lecumberri"
-                  draggable={false}
-                  className="pointer-events-none absolute inset-0 h-full w-full max-w-none select-none"
-                  style={{ filter: theme.boardFilter }}
-                />
-                <div
-                  className="pointer-events-none absolute inset-0"
-                  style={{ backgroundColor: theme.boardTint }}
-                />
                 <canvas
                   ref={canvasRef}
                   onPointerDown={handleCanvasPointerDown}
@@ -1316,18 +1286,6 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                     height: INTERFACE_H,
                   }}
                 >
-                  <img
-                    src={theme.boardSkinUrl}
-                    alt="Maqueta Arquitectónica Poleana Lecumberri 2.5D"
-                    draggable={false}
-                    className="pointer-events-none absolute inset-0 h-full w-full max-w-none select-none"
-                    style={{ filter: theme.boardFilter }}
-                  />
-                  <div
-                    className="pointer-events-none absolute inset-0"
-                    style={{ backgroundColor: theme.boardTint }}
-                  />
-
                   <canvas
                     ref={canvasRef}
                     onPointerDown={handleCanvasPointerDown}
