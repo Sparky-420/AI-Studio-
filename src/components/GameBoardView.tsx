@@ -24,7 +24,6 @@ import {
   POLICE_HOME_STEPS,
   SEAT_GEOMETRIES,
   geometricToLogical,
-  getCellAtGeometricYX,
   getTokenWorldPoint,
   screenToGeometric,
 } from '../game/boardGeometry';
@@ -678,8 +677,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
     const sy = ((e.clientY - rect.top) / rect.height) * INTERFACE_H;
     const g = screenToGeometric(sx, sy);
     if (g.y >= 0 && g.y < 16 && g.x >= 0 && g.x < 16) {
-      const cell = getCellAtGeometricYX(g.y, g.x);
-      renderer.setHoveredCoord(cell ? { y: cell.y, x: cell.x } : geometricToLogical(g.y, g.x));
+      renderer.setHoveredCoord(geometricToLogical(g.y, g.x));
     } else {
       renderer.setHoveredCoord(null);
     }
@@ -1328,14 +1326,14 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                     className="touch-board absolute inset-0 h-full w-full cursor-pointer"
                   />
 
-                  {/* Live Turn/Action Status Banner aligned strictly above y=159 board tiles and X coordinate chips */}
+                  {/* Live Turn/Action Status Banner aligned strictly in the top architectural gate margin (well above y=227 board tiles) */}
                   <div
                     className={`${texClass} pointer-events-none absolute flex items-center justify-center rounded-xl border px-4 shadow-lg`}
                     style={{
                       left: 520,
-                      top: 99,
+                      top: 96,
                       width: 304,
-                      height: 36,
+                      height: 46,
                       borderColor: `${theme.accent}B3`,
                       backgroundColor: `${theme.surface}F2`,
                       color: theme.text,
