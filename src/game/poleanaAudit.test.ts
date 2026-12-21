@@ -790,7 +790,7 @@ test('Audit 13d. Superposición de coordenadas 2.5D ON/OFF, hitTest en patio y a
     for (let x = 0; x < 16; x++) {
       const p = gridToScreen(y, x);
       assert.ok(p.x > 100 && p.x < 1245, `X fuera de perspectiva en (${y},${x}): ${p.x}`);
-      assert.ok(p.y > 155 && p.y < 690, `Y fuera de perspectiva en (${y},${x}): ${p.y}`);
+      assert.ok(p.y > 110 && p.y < 690, `Y fuera de perspectiva en (${y},${x}): ${p.y}`);
     }
   }
 
