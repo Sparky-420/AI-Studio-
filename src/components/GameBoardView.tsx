@@ -995,24 +995,34 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                 transformOrigin: 'center center',
               }}
             >
-              <img
-                src={theme.boardSkinUrl}
-                alt="Tablero de Lecumberri"
-                draggable={false}
-                className="pointer-events-none absolute select-none"
-                style={{ filter: theme.boardFilter, left: -SCENE_CROP.x, top: -SCENE_CROP.y, width: INTERFACE_W, height: INTERFACE_H }}
-              />
               <div
-                className="pointer-events-none absolute inset-0"
-                style={{ backgroundColor: theme.boardTint }}
-              />
-              <canvas
-                ref={canvasRef}
-                onPointerDown={handleCanvasPointerDown}
-                onPointerMove={handleCanvasPointerMove}
-                onPointerLeave={handleCanvasPointerLeave}
-                className="touch-board absolute cursor-pointer" style={{ left: -SCENE_CROP.x, top: -SCENE_CROP.y, width: INTERFACE_W, height: INTERFACE_H }}
-              />
+                className="absolute"
+                style={{
+                  left: -SCENE_CROP.x,
+                  top: -SCENE_CROP.y,
+                  width: INTERFACE_W,
+                  height: INTERFACE_H,
+                }}
+              >
+                <img
+                  src={theme.boardSkinUrl}
+                  alt="Tablero de Lecumberri"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 h-full w-full max-w-none select-none"
+                  style={{ filter: theme.boardFilter }}
+                />
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{ backgroundColor: theme.boardTint }}
+                />
+                <canvas
+                  ref={canvasRef}
+                  onPointerDown={handleCanvasPointerDown}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerLeave={handleCanvasPointerLeave}
+                  className="touch-board absolute inset-0 h-full w-full cursor-pointer"
+                />
+              </div>
             </div>
           </div>
 
@@ -1310,7 +1320,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                     src={theme.boardSkinUrl}
                     alt="Maqueta Arquitectónica Poleana Lecumberri 2.5D"
                     draggable={false}
-                    className="pointer-events-none absolute inset-0 h-full w-full select-none"
+                    className="pointer-events-none absolute inset-0 h-full w-full max-w-none select-none"
                     style={{ filter: theme.boardFilter }}
                   />
                   <div
