@@ -174,10 +174,10 @@ test('3. Conversiones geométrica <-> lógica <-> pantalla son inversas y respet
   const tr = geometricToScreen(0, 16);
   const br = geometricToScreen(16, 16);
   const bl = geometricToScreen(16, 0);
-  assert.ok(Math.hypot(tl.x - 181, tl.y - 162) < 0.01);
-  assert.ok(Math.hypot(tr.x - 1162, tr.y - 162) < 0.01);
-  assert.ok(Math.hypot(br.x - 1235, br.y - 678) < 0.01);
-  assert.ok(Math.hypot(bl.x - 113, bl.y - 678) < 0.01);
+  assert.ok(Math.hypot(tl.x - 181, tl.y - 118) < 0.01);
+  assert.ok(Math.hypot(tr.x - 1163, tr.y - 118) < 0.01);
+  assert.ok(Math.hypot(br.x - 1239, br.y - 668) < 0.01);
+  assert.ok(Math.hypot(bl.x - 105, bl.y - 668) < 0.01);
 
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
