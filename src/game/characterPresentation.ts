@@ -129,152 +129,188 @@ export function drawPolicePawn(
   const pal = PAWN_FINISH_PALETTES[pawnFinish][color];
   ctx.save();
 
-  // Ground shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+  const groundY = y - liftZ;
+  const breath = Math.sin(time * 2.1 + x * 0.02) * 0.38 * scale;
+  const sway = Math.sin(time * 1.7 + x * 0.015) * 0.55 * scale;
+  const stride = Math.sin(time * 5.4 + x * 0.04) * 0.65 * scale;
+
+  // Contact shadow and team-colored base stay locked to the logical board tile.
+  ctx.fillStyle = 'rgba(0,0,0,.55)';
   ctx.beginPath();
-  ctx.ellipse(x + 1.5, y + 2, 11.4 * scale, 5.6 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, groundY + 2, 11.4 * scale, 5.4 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const drawY = y - liftZ;
-
-  // Highlight / selection halo
   if (highlighted || selected) {
-    const pulse = selected ? 1 : 0.55 + 0.45 * Math.sin(time * 7);
-    ctx.strokeStyle = selected ? '#FACC15' : '#F59E0B';
-    ctx.globalAlpha = pulse;
-    ctx.lineWidth = selected ? 2.7 : 2.1;
+    ctx.globalAlpha = selected ? 1 : 0.55 + 0.45 * Math.sin(time * 7);
+    ctx.strokeStyle = selected ? '#F8FAFC' : '#F59E0B';
+    ctx.lineWidth = selected ? 2.5 * scale : 1.8 * scale;
     ctx.beginPath();
-    ctx.ellipse(x, drawY + 1, 14.8 * scale, 7.9 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, groundY + 1, 14.8 * scale, 7.9 * scale, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
-  // Team pedestal base with double brass ring
   ctx.fillStyle = pal.darkHex;
   ctx.beginPath();
-  ctx.ellipse(x, drawY + 1.8, 10.8 * scale, 5.3 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, groundY + 1.5 * scale, 10.8 * scale, 5.2 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = '#D6B66B';
+  ctx.lineWidth = 1.1 * scale;
+  ctx.beginPath();
+  ctx.ellipse(x, groundY, 9.8 * scale, 4.5 * scale, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Legs, polished black boots and restrained idle movement.
+  const hipY = groundY - 8.2 * scale + breath;
+  for (const side of [-1, 1]) {
+    const legX = x + side * 3.1 * scale;
+    const footSwing = side * stride;
+    ctx.strokeStyle = '#172235';
+    ctx.lineWidth = 3.1 * scale;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(legX, hipY);
+    ctx.lineTo(legX + footSwing * 0.55, groundY - 2.7 * scale);
+    ctx.stroke();
+    ctx.strokeStyle = '#080D16';
+    ctx.lineWidth = 3.1 * scale;
+    ctx.beginPath();
+    ctx.moveTo(legX + footSwing * 0.55, groundY - 2.7 * scale);
+    ctx.lineTo(legX + footSwing + side * 2.0 * scale, groundY - 1.4 * scale);
+    ctx.stroke();
+  }
+
+  const bodyW = 12.8 * scale;
+  const bodyH = 15.6 * scale;
+  const bx = x - bodyW / 2 + sway * 0.18;
+  const by = groundY - bodyH - 7.2 * scale + breath;
+
+  // Arms are drawn behind the coat; one hand rests near the belt.
+  for (const side of [-1, 1]) {
+    const shoulderX = x + side * 5.1 * scale;
+    const shoulderY = by + 4.1 * scale;
+    const elbowX = shoulderX + side * (2.0 + stride * 0.25) * scale;
+    const elbowY = by + 10.2 * scale;
+    ctx.strokeStyle = '#26364B';
+    ctx.lineWidth = 3.2 * scale;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(shoulderX, shoulderY);
+    ctx.lineTo(elbowX, elbowY);
+    ctx.lineTo(x + side * 4.4 * scale, by + 13.4 * scale);
+    ctx.stroke();
+    ctx.fillStyle = '#C58E70';
+    ctx.beginPath();
+    ctx.arc(x + side * 4.4 * scale, by + 13.4 * scale, 1.45 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Tailored navy uniform with volumetric light, seams and collar.
+  const coat = ctx.createLinearGradient(bx, by, bx + bodyW, by);
+  coat.addColorStop(0, '#52627A');
+  coat.addColorStop(.22, '#263B58');
+  coat.addColorStop(.58, '#172941');
+  coat.addColorStop(1, '#0B1729');
+  ctx.fillStyle = coat;
+  ctx.strokeStyle = '#07111F';
+  ctx.lineWidth = .9 * scale;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bodyW, bodyH, 3.2 * scale);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(210,224,242,.34)';
+  ctx.lineWidth = .65 * scale;
+  ctx.beginPath();
+  ctx.moveTo(x, by + 3.5 * scale);
+  ctx.lineTo(x, by + bodyH - 2 * scale);
+  ctx.stroke();
+
+  // Shoulder boards, collar, belt and readable chest insignia.
   ctx.fillStyle = pal.hex;
+  ctx.fillRect(bx - .8 * scale, by + 2.2 * scale, 4.1 * scale, 2.0 * scale);
+  ctx.fillRect(bx + bodyW - 3.3 * scale, by + 2.2 * scale, 4.1 * scale, 2.0 * scale);
+  ctx.fillStyle = '#0B1422';
   ctx.beginPath();
-  ctx.ellipse(x, drawY - 0.6, 9.8 * scale, 4.8 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#FACC15';
-  ctx.lineWidth = 1.35;
-  ctx.stroke();
-
-  // Slate-navy officer coat & broad shoulders (distinct from striped inmates and black ambient guards)
-  const bodyW = 12.4 * scale;
-  const bodyH = 16.4 * scale;
-  const bx = x - bodyW / 2;
-  const by = drawY - bodyH - 1;
-
-  // Nightstick / baton held along outer side
-  ctx.strokeStyle = '#0F172A';
-  ctx.lineWidth = 2.6 * scale;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x + facingDir * 6.8 * scale, by + 6.5 * scale);
-  ctx.lineTo(x + facingDir * 9.8 * scale, by + 13.8 * scale);
-  ctx.stroke();
-  ctx.strokeStyle = '#E2E8F0';
-  ctx.lineWidth = 1.0 * scale;
-  ctx.beginPath();
-  ctx.moveTo(x + facingDir * 6.8 * scale, by + 6.5 * scale);
-  ctx.lineTo(x + facingDir * 7.6 * scale, by + 8.3 * scale);
-  ctx.stroke();
-
-  // Shoulders
-  ctx.fillStyle = '#334155';
-  ctx.strokeStyle = '#090D16';
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.roundRect(bx - 2.2 * scale, by + 2.0 * scale, bodyW + 4.4 * scale, 8.6 * scale, 3 * scale);
-  ctx.fill();
-  ctx.stroke();
-
-  // Team-colored shoulder epaulets
-  ctx.fillStyle = pal.hex;
-  ctx.fillRect(bx - 2.0 * scale, by + 2.1 * scale, 3.6 * scale, 2.3 * scale);
-  ctx.fillRect(bx + bodyW - 1.6 * scale, by + 2.1 * scale, 3.6 * scale, 2.3 * scale);
-
-  const coatGrad = ctx.createLinearGradient(bx, by, bx + bodyW, by);
-  coatGrad.addColorStop(0, '#475569');
-  coatGrad.addColorStop(0.5, '#273549');
-  coatGrad.addColorStop(1, '#1E293B');
-  ctx.fillStyle = coatGrad;
-  ctx.beginPath();
-  ctx.roundRect(bx, by, bodyW, bodyH, 3 * scale);
-  ctx.fill();
-  ctx.strokeStyle = '#0F172A';
-  ctx.strokeRect(bx, by, bodyW, bodyH);
-
-  // Diagonal gold officer sash + brass belt + star chest badge
-  ctx.strokeStyle = '#FACC15';
-  ctx.lineWidth = 1.8 * scale;
-  ctx.beginPath();
-  ctx.moveTo(bx + 1.6 * scale, by + 1.5 * scale);
-  ctx.lineTo(bx + bodyW - 1.6 * scale, by + bodyH * 0.62);
-  ctx.stroke();
-
-  ctx.fillStyle = '#FACC15';
-  ctx.fillRect(bx + 0.5, by + bodyH * 0.58, bodyW - 1, 2.0 * scale);
-  ctx.beginPath();
-  ctx.arc(x + facingDir * 1.5 * scale, by + 4.5 * scale, 2.1 * scale, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#92400E';
-  ctx.lineWidth = 0.7;
-  ctx.stroke();
-
-  // Head + high-contrast ivory-crowned Lecumberri captain cap with team band
-  const headY = by - 4.6 * scale;
-  const headGrad = ctx.createRadialGradient(
-    x - 1.2 * scale,
-    headY - 1.2 * scale,
-    0.8,
-    x,
-    headY,
-    5.0 * scale
-  );
-  headGrad.addColorStop(0, '#F4D1B8');
-  headGrad.addColorStop(1, '#C59170');
-  ctx.fillStyle = headGrad;
-  ctx.beginPath();
-  ctx.arc(x, headY, 4.7 * scale, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#0F172A';
-  ctx.lineWidth = 1.05;
-  ctx.stroke();
-
-  // Ivory/white peaked captain cap crown (pops cleanly over dark courtyard & tiles)
-  ctx.fillStyle = '#F8FAFC';
-  ctx.beginPath();
-  ctx.moveTo(x - 5.6 * scale, headY - 2.3 * scale);
-  ctx.lineTo(x + 5.6 * scale, headY - 2.3 * scale);
-  ctx.lineTo(x + 6.4 * scale, headY - 5.9 * scale);
-  ctx.lineTo(x - 6.4 * scale, headY - 5.9 * scale);
+  ctx.moveTo(x - 3.4 * scale, by + 1.4 * scale);
+  ctx.lineTo(x, by + 5.1 * scale);
+  ctx.lineTo(x + 3.4 * scale, by + 1.4 * scale);
+  ctx.lineTo(x + 1.4 * scale, by + 7.0 * scale);
+  ctx.lineTo(x - 1.4 * scale, by + 7.0 * scale);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = '#0F172A';
-  ctx.lineWidth = 1.0;
-  ctx.stroke();
 
-  // Bright team-colored cap band
-  ctx.fillStyle = pal.hex;
-  ctx.fillRect(x - 5.4 * scale, headY - 3.3 * scale, 10.8 * scale, 1.8 * scale);
-
-  // Gold cap star emblem & glossy dark visor
-  ctx.fillStyle = '#FACC15';
+  ctx.fillStyle = '#C7A45B';
+  ctx.fillRect(bx + .5 * scale, by + bodyH * .67, bodyW - scale, 1.8 * scale);
+  ctx.fillStyle = '#E8C875';
+  ctx.fillRect(x - 1.15 * scale, by + bodyH * .64, 2.3 * scale, 3.0 * scale);
+  ctx.fillStyle = '#E8D7A8';
   ctx.beginPath();
-  ctx.arc(x + facingDir * 0.7 * scale, headY - 4.4 * scale, 1.45 * scale, 0, Math.PI * 2);
+  ctx.arc(x + facingDir * 2.2 * scale, by + 7.4 * scale, 1.25 * scale, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#020617';
-  ctx.fillRect(
-    x - 3.6 * scale + facingDir * 1.6 * scale,
-    headY - 1.7 * scale,
-    8.6 * scale,
-    1.7 * scale
+  // Neck and face, with cheek shadow and a clean profile line.
+  const headY = by - 4.1 * scale;
+  ctx.fillStyle = '#A96F54';
+  ctx.fillRect(x - 1.7 * scale, headY + 2.2 * scale, 3.4 * scale, 4.0 * scale);
+  const face = ctx.createRadialGradient(
+    x - 1.5 * scale, headY - 1.6 * scale, .4 * scale,
+    x, headY, 5.2 * scale
   );
+  face.addColorStop(0, '#F2C9A9');
+  face.addColorStop(.68, '#D29A78');
+  face.addColorStop(1, '#875A46');
+  ctx.fillStyle = face;
+  ctx.strokeStyle = '#352B2A';
+  ctx.lineWidth = .75 * scale;
+  ctx.beginPath();
+  ctx.ellipse(x, headY, 4.35 * scale, 5.0 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Hairline and peaked service cap.
+  ctx.fillStyle = '#292A2C';
+  ctx.beginPath();
+  ctx.ellipse(x - facingDir * .35 * scale, headY - 3.5 * scale, 4.0 * scale, 2.0 * scale, 0, Math.PI, Math.PI * 2);
+  ctx.fill();
+
+  const capY = headY - 2.2 * scale;
+  const cap = ctx.createLinearGradient(x, capY - 5.2 * scale, x, capY + 1.5 * scale);
+  cap.addColorStop(0, '#F8FAFC');
+  cap.addColorStop(.65, '#DCE3EA');
+  cap.addColorStop(1, '#8C9AA9');
+  ctx.fillStyle = cap;
+  ctx.strokeStyle = '#101B2B';
+  ctx.lineWidth = .85 * scale;
+  ctx.beginPath();
+  ctx.moveTo(x - 5.8 * scale, capY);
+  ctx.lineTo(x - 5.0 * scale, capY - 4.9 * scale);
+  ctx.quadraticCurveTo(x, capY - 6.3 * scale, x + 5.0 * scale, capY - 4.9 * scale);
+  ctx.lineTo(x + 5.8 * scale, capY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = pal.hex;
+  ctx.fillRect(x - 5.4 * scale, capY - 1.0 * scale, 10.8 * scale, 1.55 * scale);
+
+  // Red/blue rotating beacon: visual identity only, no effect on game state.
+  const beaconPhase = Math.sin(time * 8.5);
+  const beaconColor = beaconPhase >= 0 ? '#EF4444' : '#38BDF8';
+  ctx.globalAlpha = .72 + Math.abs(beaconPhase) * .28;
+  ctx.fillStyle = beaconColor;
+  ctx.shadowColor = beaconColor;
+  ctx.shadowBlur = 5 * scale;
+  ctx.beginPath();
+  ctx.ellipse(x, capY - 5.0 * scale, 2.0 * scale, .9 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = '#C9A85F';
+  ctx.beginPath();
+  ctx.arc(x, capY - 1.0 * scale, 1.0 * scale, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.restore();
 }
