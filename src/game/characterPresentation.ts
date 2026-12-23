@@ -31,143 +31,79 @@ export function drawInmatePawn(
 ) {
   const pal = PAWN_FINISH_PALETTES[pawnFinish][color];
   ctx.save();
+  const walk = ambientPose === 'walk';
+  const crouch = ambientPose === 'rest';
+  const swing = walk ? Math.sin(stridePhase) : ambientPose === 'converse' ? Math.sin(time * 2.4 + x) * 0.22 : 0;
+  const breath = ambientPose === 'stand' || ambientPose === 'converse'
+    ? Math.sin(time * 2.2 + x * 0.03) * 0.45 * scale : 0;
+  const groundY = y - liftZ - Math.abs(Math.sin(stridePhase)) * (walk ? 1.1 * scale : 0);
+  const top = groundY - (crouch ? 24 : 34) * scale;
 
-  // Ground ellipse shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
-  ctx.beginPath();
-  ctx.ellipse(x + 1.5, y + 2, 10.2 * scale, 5.0 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const walkBob = ambientPose === 'walk' ? Math.abs(Math.sin(stridePhase)) * 1.9 * scale : 0;
-  const idleBreath =
-    ambientPose === 'stand' || ambientPose === 'converse'
-      ? Math.sin(time * 2.8 + x * 0.05) * 0.65 * scale
-      : 0;
-  const restCrouch = ambientPose === 'rest' ? 2.4 * scale : 0;
-  const drawY = y - liftZ - walkBob - idleBreath + restCrouch * 0.35;
-
-  // Tower fortification ring
+  // Grounding, team marker and selection feedback remain tied to the logical tile.
+  ctx.fillStyle = 'rgba(0,0,0,.48)';
+  ctx.beginPath(); ctx.ellipse(x, y - liftZ + 2, 10 * scale, 4.5 * scale, 0, 0, Math.PI * 2); ctx.fill();
   if (isTower) {
-    ctx.strokeStyle = pal.hex;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.ellipse(x, drawY + 2, 12.2 * scale, 6.0 * scale, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.strokeStyle = pal.hex; ctx.lineWidth = 1.6 * scale;
+    ctx.beginPath(); ctx.ellipse(x, groundY + 1, 12 * scale, 5.8 * scale, 0, 0, Math.PI * 2); ctx.stroke();
   }
-
-  // Highlight / selection halo
   if (highlighted || selected) {
-    const pulse = selected ? 1 : 0.55 + 0.45 * Math.sin(time * 7);
-    ctx.strokeStyle = selected ? '#F8FAFC' : accentHex;
-    ctx.globalAlpha = pulse;
-    ctx.lineWidth = selected ? 2.5 : 1.9;
-    ctx.beginPath();
-    ctx.ellipse(x, drawY + 1, 13.5 * scale, 7.2 * scale, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.globalAlpha = selected ? 1 : 0.55 + 0.45 * Math.sin(time * 7);
+    ctx.strokeStyle = selected ? '#F8FAFC' : accentHex; ctx.lineWidth = selected ? 2.3 : 1.7;
+    ctx.beginPath(); ctx.ellipse(x, groundY + 1, 13.2 * scale, 7 * scale, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
-  // Team pedestal base with chamfer highlight
-  ctx.fillStyle = pal.darkHex;
-  ctx.beginPath();
-  ctx.ellipse(x, drawY + 1.8, 9.8 * scale, 4.9 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = pal.hex;
-  ctx.beginPath();
-  ctx.ellipse(x, drawY - 0.5, 9.0 * scale, 4.4 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
+  // Human legs and worn dark boots; gait is driven by the existing presentation pose.
+  const hipY = groundY - 10 * scale + breath;
+  const legSwing = walk ? swing * 3.1 * scale : 0;
+  const leg = (offset: number, phase: number) => {
+    const lx = x + offset * scale;
+    ctx.strokeStyle = '#26313D'; ctx.lineWidth = 3.4 * scale; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(lx, hipY); ctx.lineTo(lx + phase, groundY - 3 * scale); ctx.stroke();
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 2.8 * scale;
+    ctx.beginPath(); ctx.moveTo(lx + phase - 1.5 * scale, groundY - 2.6 * scale);
+    ctx.lineTo(lx + phase + 2.2 * scale, groundY - 1.4 * scale); ctx.stroke();
+  };
+  leg(-2.7, legSwing); leg(2.7, -legSwing);
 
-  // Sculpted shoulders silhouette + volumetric cylindrical striped uniform
-  const bodyW = 11.0 * scale;
-  const bodyH = (ambientPose === 'rest' ? 12.6 : 15.0) * scale;
-  const bx = x - bodyW / 2;
-  const by = drawY - bodyH - 1;
-
-  // Subtle conversational arm gesture or walking stride swing
-  const armOffset =
-    ambientPose === 'converse'
-      ? Math.sin(time * 5.2 + y * 0.1) * 1.4 * scale
-      : ambientPose === 'walk'
-        ? Math.sin(stridePhase) * 1.2 * scale
-        : 0;
-
-  ctx.fillStyle = '#CBD5E1';
-  ctx.strokeStyle = '#0F172A';
-  ctx.lineWidth = 1.05;
-  ctx.beginPath();
-  ctx.roundRect(
-    bx - 1.7 * scale + armOffset * 0.4,
-    by + 2.2 * scale,
-    bodyW + 3.4 * scale,
-    7.8 * scale,
-    3 * scale
-  );
-  ctx.fill();
-  ctx.stroke();
-
-  const torsoGrad = ctx.createLinearGradient(bx, by, bx + bodyW, by);
-  torsoGrad.addColorStop(0, '#F8FAFC');
-  torsoGrad.addColorStop(0.58, '#CBD5E1');
-  torsoGrad.addColorStop(1, '#94A3B8');
-  ctx.fillStyle = torsoGrad;
-  ctx.beginPath();
-  ctx.roundRect(bx, by, bodyW, bodyH, 3 * scale);
-  ctx.fill();
-
-  ctx.fillStyle = '#0F172A';
-  for (let sy = 2.5; sy < bodyH - 2.5; sy += 4.1 * scale) {
-    ctx.fillRect(bx + 1, by + sy, bodyW - 2, 1.75 * scale);
+  // Striped prison trousers and jacket, shaded as cloth rather than a flat game token.
+  const torsoW = 10.5 * scale, torsoH = crouch ? 11.5 * scale : 14 * scale;
+  const torsoX = x - torsoW / 2, torsoY = top + 10 * scale;
+  const cloth = ctx.createLinearGradient(torsoX, torsoY, torsoX + torsoW, torsoY);
+  cloth.addColorStop(0, '#F1F0E9'); cloth.addColorStop(.42, '#D5D8D8'); cloth.addColorStop(1, '#89939B');
+  ctx.fillStyle = cloth; ctx.strokeStyle = '#202833'; ctx.lineWidth = .8 * scale;
+  ctx.beginPath(); ctx.roundRect(torsoX, torsoY, torsoW, torsoH, 2.6 * scale); ctx.fill(); ctx.stroke();
+  ctx.save(); ctx.beginPath(); ctx.roundRect(torsoX, torsoY, torsoW, torsoH, 2.6 * scale); ctx.clip();
+  ctx.fillStyle = '#263442';
+  for (let sy = torsoY + 2 * scale; sy < torsoY + torsoH; sy += 3.7 * scale) {
+    ctx.fillRect(torsoX, sy, torsoW, 1.45 * scale);
   }
-  ctx.fillStyle = pal.hex;
-  ctx.fillRect(
-    x - 2.1 * scale + facingDir * 0.8 * scale,
-    by + 3.1 * scale,
-    4.2 * scale,
-    2.2 * scale
-  );
+  ctx.restore();
 
-  ctx.strokeStyle = '#0F172A';
-  ctx.lineWidth = 1.15;
-  ctx.strokeRect(bx, by, bodyW, bodyH);
+  // Articulated arms with restrained idle/conversation/walk motion.
+  const shoulderY = torsoY + 3.5 * scale;
+  const armAngle = swing * .34;
+  for (const side of [-1, 1]) {
+    const sx = x + side * 5 * scale;
+    const ex = sx + side * (2.2 + armAngle * 3) * scale;
+    ctx.strokeStyle = '#AAB3B9'; ctx.lineWidth = 2.8 * scale; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, shoulderY); ctx.lineTo(ex, shoulderY + 7 * scale); ctx.stroke();
+    ctx.fillStyle = '#B98265'; ctx.beginPath(); ctx.arc(ex, shoulderY + 7 * scale, 1.55 * scale, 0, Math.PI * 2); ctx.fill();
+  }
 
-  // Shaded prisoner head + oriented team cap & brim
-  const headNod = ambientPose === 'converse' ? Math.sin(time * 4.1 + x) * 0.45 * scale : 0;
-  const headY = by - 4.4 * scale + headNod;
-  const headGrad = ctx.createRadialGradient(
-    x - 1.2 * scale,
-    headY - 1.2 * scale,
-    0.8,
-    x,
-    headY,
-    5.0 * scale
-  );
-  headGrad.addColorStop(0, '#F4D1B8');
-  headGrad.addColorStop(1, '#C59170');
-  ctx.fillStyle = headGrad;
-  ctx.beginPath();
-  ctx.arc(x, headY, 4.7 * scale, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = pal.hex;
-  ctx.beginPath();
-  ctx.arc(x, headY - 1.1 * scale, 4.9 * scale, Math.PI, Math.PI * 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Oriented visor brim pointing along facing direction
-  ctx.fillStyle = pal.darkHex;
-  ctx.fillRect(
-    x - 3.6 * scale + facingDir * 1.4 * scale,
-    headY - 1.7 * scale,
-    8.2 * scale,
-    1.5 * scale
-  );
-
+  // Neck, face, hair and team-coded cap. Facial shading adds volume at board scale.
+  const headY = torsoY - 3.3 * scale + (ambientPose === 'converse' ? Math.sin(time * 3.4 + x) * .35 * scale : 0);
+  ctx.fillStyle = '#A96F54'; ctx.fillRect(x - 1.2 * scale, headY + 2.3 * scale, 2.4 * scale, 2.2 * scale);
+  const face = ctx.createRadialGradient(x - 1.3 * scale, headY - 1.5 * scale, .5, x, headY, 4.5 * scale);
+  face.addColorStop(0, '#F0C5A5'); face.addColorStop(.7, '#C88F70'); face.addColorStop(1, '#80523F');
+  ctx.fillStyle = face; ctx.strokeStyle = '#392D29'; ctx.lineWidth: 0.65;
+  ctx.beginPath(); ctx.ellipse(x, headY, 3.7 * scale, 4.6 * scale, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#342820'; ctx.beginPath(); ctx.ellipse(x - facingDir * .2 * scale, headY - 3.2 * scale, 3.8 * scale, 1.8 * scale, 0, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = pal.hex; ctx.beginPath();
+  ctx.moveTo(x - 4.6 * scale, headY - 3.1 * scale); ctx.lineTo(x + 4.6 * scale, headY - 3.1 * scale);
+  ctx.lineTo(x + 3.2 * scale, headY - 5.4 * scale); ctx.lineTo(x - 3.2 * scale, headY - 5.4 * scale);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = pal.darkHex; ctx.fillRect(x - 4.2 * scale + facingDir * 1.2 * scale, headY - 2.6 * scale, 7.8 * scale, 1.1 * scale);
   ctx.restore();
 }
 
