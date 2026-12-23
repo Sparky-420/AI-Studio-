@@ -802,7 +802,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
 
   return (
     <div
-      className={`${texClass} relative flex h-[100dvh] w-full flex-col overflow-hidden select-none`}
+      className={`${texClass} pn-game-shell relative flex h-[100dvh] w-full flex-col overflow-hidden select-none`}
       style={{ backgroundColor: theme.bg, color: theme.text }}
     >
       {/* Clean solid background behind HUDs */}
@@ -1074,7 +1074,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
 
       {/* LANDSCAPE 3-COLUMN HORIZONTAL COMPOSITION (~14% Left HUD | ~70% Lecumberri Stage | ~16-18% Right HUD) */}
       {isLandscape && (
-        <div className="relative z-10 flex h-full w-full flex-row items-stretch gap-2 px-2 py-1.5 sm:gap-2.5 sm:px-3 sm:py-2 safe-x overflow-hidden">
+        <div className="pn-game-landscape relative z-10 flex h-full w-full flex-row items-stretch gap-2 px-2 py-1.5 sm:gap-2.5 sm:px-3 sm:py-2 safe-x overflow-hidden">
           {/* ZONA IZQUIERDA (~13–15%): Turno Activo + Escuadrones */}
           <aside className="flex w-[14%] min-w-[116px] sm:min-w-[128px] max-w-[228px] shrink-0 flex-col gap-1.5 min-h-0">
             {/* Active Turn & Match Info Card */}
