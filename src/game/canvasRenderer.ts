@@ -258,7 +258,7 @@ export class LecumberriCanvasRenderer {
       returnPathGeomYX,
       phase: 'OUTBOUND',
       progress: 0,
-      speedStepsPerSec: Math.min(10.5, Math.max(6.8, totalSteps * 1.45)),
+      speedStepsPerSec: Math.min(5.2, Math.max(3.8, totalSteps * 0.72)),
       arrestHoldTimer: 0.28,
       lastStepIndex: 0,
       onStep: params.onStep,
@@ -375,8 +375,8 @@ export class LecumberriCanvasRenderer {
       pathGeomPointsYX,
       progress: 0,
       speedStepsPerSec: params.isEscape
-        ? 5.8
-        : Math.min(11, Math.max(7.2, pathGeomPointsYX.length * 1.4)),
+        ? 3.8
+        : Math.min(5.2, Math.max(3.8, pathGeomPointsYX.length * 0.72)),
       onStep: params.onStep,
       lastStepIndex: 0,
       onComplete: params.onComplete,
