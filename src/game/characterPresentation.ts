@@ -96,7 +96,7 @@ export function drawInmatePawn(
   ctx.fillStyle = '#A96F54'; ctx.fillRect(x - 1.2 * scale, headY + 2.3 * scale, 2.4 * scale, 2.2 * scale);
   const face = ctx.createRadialGradient(x - 1.3 * scale, headY - 1.5 * scale, .5, x, headY, 4.5 * scale);
   face.addColorStop(0, '#F0C5A5'); face.addColorStop(.7, '#C88F70'); face.addColorStop(1, '#80523F');
-  ctx.fillStyle = face; ctx.strokeStyle = '#392D29'; ctx.lineWidth: 0.65;
+  ctx.fillStyle = face; ctx.strokeStyle = '#392D29'; ctx.lineWidth = 0.65 * scale;
   ctx.beginPath(); ctx.ellipse(x, headY, 3.7 * scale, 4.6 * scale, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#342820'; ctx.beginPath(); ctx.ellipse(x - facingDir * .2 * scale, headY - 3.2 * scale, 3.8 * scale, 1.8 * scale, 0, Math.PI, Math.PI * 2); ctx.fill();
   ctx.fillStyle = pal.hex; ctx.beginPath();
