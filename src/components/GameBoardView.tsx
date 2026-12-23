@@ -500,7 +500,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
         setGameState(enterFinalizingTurn(outcome.nextState));
         scheduleTimeout(() => {
           setGameState((curr) => advanceAfterAnimation(curr));
-        }, 1800);
+        }, 1000);
         return;
       }
 
@@ -541,10 +541,10 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
           setGameState((curr) => enterFinalizingTurn(curr));
           scheduleTimeout(() => {
             setGameState((curr) => advanceAfterAnimation(curr));
-          }, 1800);
+          }, 1000);
         }
       }
-    }, 1500);
+    }, 1200);
 
     return () => window.clearTimeout(id);
   }, [
