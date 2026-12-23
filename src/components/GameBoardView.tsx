@@ -495,17 +495,17 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
       } else if (outcome.isDoubles) {
         soundEngine.playDoublesPares();
       }
-      setGameState(outcome.nextState);
-
       if (!outcome.wasThreeDoublesPenalty && outcome.nextState.legalMoves.length === 0) {
+        // Lock the turn immediately so the AI driver cannot schedule a second pass.
+        setGameState(enterFinalizingTurn(outcome.nextState));
         scheduleTimeout(() => {
-          setGameState((curr) => enterFinalizingTurn(curr));
-          scheduleTimeout(() => {
-            setGameState((curr) => advanceAfterAnimation(curr));
-          }, 180);
-        }, 650);
+          setGameState((curr) => advanceAfterAnimation(curr));
+        }, 1800);
+        return;
       }
-    }, 520);
+
+      setGameState(outcome.nextState);
+    }, 900);
   }, [isEs, scheduleTimeout]);
 
   const handlePassTurn = useCallback(() => {
@@ -541,10 +541,10 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
           setGameState((curr) => enterFinalizingTurn(curr));
           scheduleTimeout(() => {
             setGameState((curr) => advanceAfterAnimation(curr));
-          }, 160);
+          }, 1800);
         }
       }
-    }, 520);
+    }, 1500);
 
     return () => window.clearTimeout(id);
   }, [
