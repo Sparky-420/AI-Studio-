@@ -80,6 +80,31 @@ export function drawInmatePawn(
   }
   ctx.restore();
 
+  // Tailoring details: collar, stitched seams, chest pocket and worn fabric folds.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(30, 41, 59, .72)';
+  ctx.lineWidth = .62 * scale;
+  ctx.beginPath();
+  ctx.moveTo(x - 3.2 * scale, torsoY + 1.1 * scale);
+  ctx.lineTo(x, torsoY + 4.2 * scale);
+  ctx.lineTo(x + 3.2 * scale, torsoY + 1.1 * scale);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.55)';
+  ctx.lineWidth = .55 * scale;
+  ctx.beginPath();
+  ctx.moveTo(torsoX + 1.2 * scale, torsoY + 5.2 * scale);
+  ctx.lineTo(torsoX + 1.2 * scale, torsoY + torsoH - 1.5 * scale);
+  ctx.moveTo(torsoX + torsoW - 1.2 * scale, torsoY + 5.2 * scale);
+  ctx.lineTo(torsoX + torsoW - 1.2 * scale, torsoY + torsoH - 1.5 * scale);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(35, 48, 61, .82)';
+  ctx.fillRect(x + 1.2 * scale, torsoY + 5.2 * scale, 3.2 * scale, 3.1 * scale);
+  ctx.strokeStyle = 'rgba(248,250,252,.42)';
+  ctx.strokeRect(x + 1.2 * scale, torsoY + 5.2 * scale, 3.2 * scale, 3.1 * scale);
+  ctx.fillStyle = '#C6A56A';
+  ctx.fillRect(x - .45 * scale, torsoY + 5.1 * scale, .9 * scale, 1.8 * scale);
+  ctx.restore();
+
   // Articulated arms with restrained idle/conversation/walk motion.
   const shoulderY = torsoY + 3.5 * scale;
   const armAngle = swing * .34;
