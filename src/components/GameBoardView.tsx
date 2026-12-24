@@ -805,7 +805,16 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
       className={`${texClass} pn-game-shell relative flex h-[100dvh] w-full flex-col overflow-hidden select-none`}
       style={{ backgroundColor: theme.bg, color: theme.text }}
     >
-      {/* Clean solid background behind HUDs */}
+      {/* Lecumberri 2.5D atmosphere: decorative backdrop only; the live Canvas keeps ownership of the 16x16 board and all game coordinates. */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <img
+          src="/assets/poleana-atmosphere.webp"
+          alt=""
+          draggable={false}
+          className="h-full w-full scale-105 object-cover object-center opacity-25 blur-[2px]"
+        />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(7,11,17,0.42)_0%,rgba(7,11,17,0.9)_82%)]" />
+      </div>
 
       {/* PORTRAIT FALLBACK (Clear Orientation Prompt + Non-Overlapping Vertical Layout) */}
       {!isLandscape && (
