@@ -91,6 +91,7 @@ function makeCanvasStub() {
     clip: noop,
     moveTo: noop,
     lineTo: noop,
+    quadraticCurveTo: noop,
     roundRect: noop,
     ellipse: noop,
     arc: noop,
