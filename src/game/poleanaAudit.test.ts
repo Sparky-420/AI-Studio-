@@ -88,6 +88,7 @@ function makeCanvasStub() {
     rotate: noop,
     beginPath: noop,
     closePath: noop,
+    clip: noop,
     moveTo: noop,
     lineTo: noop,
     roundRect: noop,
