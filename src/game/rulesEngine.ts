@@ -1428,10 +1428,21 @@ export function resolveDiceRoll(state: GameState, dice: [number, number]): {
       })),
     }));
     const offender = players[state.currentPlayerIdx];
-    const target =
-      offender.tokens.find(
-        (t) => !t.isPolice && t.id === state.lastMovedTokenId && t.location === 'TRACK'
-      ) || offender.tokens.find((t) => !t.isPolice && t.location === 'TRACK');
+    // La penalización devuelve a prisión al reo más adelantado,
+    // considerando también el avance dentro de una ruta alternativa.
+    const progressOf = (t: TokenState): number => {
+      if (t.location === 'ALT_LANE' && t.altLane) return t.stepsWalked + t.altLane.slot + 1;
+      if (t.location === 'META') return META_STEP + 1;
+      return t.stepsWalked;
+    };
+    const activeInmates = offender.tokens.filter(
+      (t) => !t.isPolice && t.location !== 'CELDA' && t.location !== 'META'
+    );
+    const target = activeInmates.reduce<TokenState | null>(
+      (furthest, candidate) =>
+        !furthest || progressOf(candidate) > progressOf(furthest) ? candidate : furthest,
+      null
+    );
 
     if (target) {
       target.prisonState = 'ENCARCELADO';
