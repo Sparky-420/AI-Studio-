@@ -6,8 +6,10 @@
 > cualquier diseño contradice este recorrido, el código/diseño está mal.
 
 Convención: coordenadas **(fila, columna)**, 1–16, fila 1 arriba y columna 1
-a la izquierda. Las casillas 2–6 de cada zona segura van desplazadas media
-casilla, por eso sus centros llevan `.5`. El paso 0 es la X de salida; el
+a la izquierda. En cada zona segura el 1 y el 7 caen en casilla completa y las
+2–6 van desplazadas media casilla, por eso sus centros llevan `.5` en un eje.
+Coordenadas de zonas seguras corregidas el 2026-12-26 según la imagen de
+conceptos corregidos de Daniel. El paso 0 es la X de salida; el
 último paso es el brinco a la meta. Ningún reo entra a su propia zona segura.
 La elección zona segura / línea recta se decide en cada casilla 14 ajena;
 cada zona segura agrega 3 pasos frente a la recta.
@@ -19,28 +21,28 @@ amarillo de abajo a arriba, verde de derecha a izquierda (de cabeza).
 ### VERDE por zonas seguras — 71 pasos de la X a la meta
 0:(1,10) X verde → 1:(1,9) 1 → 2:(1,8) 2 → 3:(1,7) 3 verde → 4:(1,6) 4 → 5:(1,5) 5 →
 6:(1,4) 6 → 7:(1,3) 7 → 8:(1,2) 8 → 9:(1,1) 9 azul → 10:(2,1) 10 → 11:(3,1) 11 →
-12:(4,1) 12 → 13:(5,1) 13 → 14:(6,1) 14 → 15:(5.5,1.5) segura azul 1 → 16:(6,2.5) segura azul 2 → 17:(7,2.5) segura azul 3 →
-18:(8,2.5) segura azul 4 → 19:(9,2.5) segura azul 5 → 20:(10,2.5) segura azul 6 → 21:(10.5,1.5) segura azul 7 → 22:(11,1) 4 convergencia → 23:(12,1) 5 →
+12:(4,1) 12 → 13:(5,1) 13 → 14:(6,1) 14 → 15:(6,2) segura azul 1 → 16:(6.5,3) segura azul 2 → 17:(7.5,3) segura azul 3 →
+18:(8.5,3) segura azul 4 → 19:(9.5,3) segura azul 5 → 20:(10.5,3) segura azul 6 → 21:(11,2) segura azul 7 → 22:(11,1) 4 convergencia → 23:(12,1) 5 →
 24:(13,1) 6 → 25:(14,1) 7 → 26:(15,1) 8 → 27:(16,1) 9 rojo → 28:(16,2) 10 → 29:(16,3) 11 →
-30:(16,4) 12 → 31:(16,5) 13 → 32:(16,6) 14 → 33:(14.5,5.5) segura rojo 1 → 34:(13.5,6) segura rojo 2 → 35:(13.5,7) segura rojo 3 →
-36:(13.5,8) segura rojo 4 → 37:(13.5,9) segura rojo 5 → 38:(13.5,10) segura rojo 6 → 39:(14.5,10.5) segura rojo 7 → 40:(16,11) 4 convergencia → 41:(16,12) 5 →
+30:(16,4) 12 → 31:(16,5) 13 → 32:(16,6) 14 → 33:(15,6) segura rojo 1 → 34:(14,6.5) segura rojo 2 → 35:(14,7.5) segura rojo 3 →
+36:(14,8.5) segura rojo 4 → 37:(14,9.5) segura rojo 5 → 38:(14,10.5) segura rojo 6 → 39:(15,11) segura rojo 7 → 40:(16,11) 4 convergencia → 41:(16,12) 5 →
 42:(16,13) 6 → 43:(16,14) 7 → 44:(16,15) 8 → 45:(16,16) 9 amarillo → 46:(15,16) 10 → 47:(14,16) 11 →
-48:(13,16) 12 → 49:(12,16) 13 → 50:(11,16) 14 → 51:(10.5,14.5) segura amarillo 1 → 52:(10,13.5) segura amarillo 2 → 53:(9,13.5) segura amarillo 3 →
-54:(8,13.5) segura amarillo 4 → 55:(7,13.5) segura amarillo 5 → 56:(6,13.5) segura amarillo 6 → 57:(5.5,14.5) segura amarillo 7 → 58:(6,16) 4 convergencia → 59:(5,16) 5 →
+48:(13,16) 12 → 49:(12,16) 13 → 50:(11,16) 14 → 51:(11,15) segura amarillo 1 → 52:(10.5,14) segura amarillo 2 → 53:(9.5,14) segura amarillo 3 →
+54:(8.5,14) segura amarillo 4 → 55:(7.5,14) segura amarillo 5 → 56:(6.5,14) segura amarillo 6 → 57:(6,15) segura amarillo 7 → 58:(6,16) 4 convergencia → 59:(5,16) 5 →
 60:(4,16) 6 → 61:(3,16) 7 → 62:(2,16) 8 → 63:(1,16) 9 verde → 64:(2,15) casa verde 1 → 65:(3,15) casa verde 2 →
 66:(2,14) casa verde 3 → 67:(3,14) casa verde 4 → 68:(4,14) casa verde 5 → 69:(3,13) casa verde 6 → 70:(4,13) casa verde 7 → 71:(6,11) META verde
 
 ### AMARILLO por todas las zonas seguras — 71 pasos de la X a la meta
 0:(10,16) X amarillo → 1:(9,16) 1 → 2:(8,16) 2 → 3:(7,16) 3 amarillo → 4:(6,16) 4 → 5:(5,16) 5 →
 6:(4,16) 6 → 7:(3,16) 7 → 8:(2,16) 8 → 9:(1,16) 9 verde → 10:(1,15) 10 → 11:(1,14) 11 →
-12:(1,13) 12 → 13:(1,12) 13 → 14:(1,11) 14 → 15:(1.5,10.5) segura verde 1 → 16:(2.5,10) segura verde 2 → 17:(2.5,9) segura verde 3 →
-18:(2.5,8) segura verde 4 → 19:(2.5,7) segura verde 5 → 20:(2.5,6) segura verde 6 → 21:(1.5,5.5) segura verde 7 → 22:(1,6) 4 convergencia → 23:(1,5) 5 →
+12:(1,13) 12 → 13:(1,12) 13 → 14:(1,11) 14 → 15:(2,11) segura verde 1 → 16:(3,10.5) segura verde 2 → 17:(3,9.5) segura verde 3 →
+18:(3,8.5) segura verde 4 → 19:(3,7.5) segura verde 5 → 20:(3,6.5) segura verde 6 → 21:(2,6) segura verde 7 → 22:(1,6) 4 convergencia → 23:(1,5) 5 →
 24:(1,4) 6 → 25:(1,3) 7 → 26:(1,2) 8 → 27:(1,1) 9 azul → 28:(2,1) 10 → 29:(3,1) 11 →
-30:(4,1) 12 → 31:(5,1) 13 → 32:(6,1) 14 → 33:(5.5,1.5) segura azul 1 → 34:(6,2.5) segura azul 2 → 35:(7,2.5) segura azul 3 →
-36:(8,2.5) segura azul 4 → 37:(9,2.5) segura azul 5 → 38:(10,2.5) segura azul 6 → 39:(10.5,1.5) segura azul 7 → 40:(11,1) 4 convergencia → 41:(12,1) 5 →
+30:(4,1) 12 → 31:(5,1) 13 → 32:(6,1) 14 → 33:(6,2) segura azul 1 → 34:(6.5,3) segura azul 2 → 35:(7.5,3) segura azul 3 →
+36:(8.5,3) segura azul 4 → 37:(9.5,3) segura azul 5 → 38:(10.5,3) segura azul 6 → 39:(11,2) segura azul 7 → 40:(11,1) 4 convergencia → 41:(12,1) 5 →
 42:(13,1) 6 → 43:(14,1) 7 → 44:(15,1) 8 → 45:(16,1) 9 rojo → 46:(16,2) 10 → 47:(16,3) 11 →
-48:(16,4) 12 → 49:(16,5) 13 → 50:(16,6) 14 → 51:(14.5,5.5) segura rojo 1 → 52:(13.5,6) segura rojo 2 → 53:(13.5,7) segura rojo 3 →
-54:(13.5,8) segura rojo 4 → 55:(13.5,9) segura rojo 5 → 56:(13.5,10) segura rojo 6 → 57:(14.5,10.5) segura rojo 7 → 58:(16,11) 4 convergencia → 59:(16,12) 5 →
+48:(16,4) 12 → 49:(16,5) 13 → 50:(16,6) 14 → 51:(15,6) segura rojo 1 → 52:(14,6.5) segura rojo 2 → 53:(14,7.5) segura rojo 3 →
+54:(14,8.5) segura rojo 4 → 55:(14,9.5) segura rojo 5 → 56:(14,10.5) segura rojo 6 → 57:(15,11) segura rojo 7 → 58:(16,11) 4 convergencia → 59:(16,12) 5 →
 60:(16,13) 6 → 61:(16,14) 7 → 62:(16,15) 8 → 63:(16,16) 9 amarillo → 64:(15,15) casa amarillo 1 → 65:(15,14) casa amarillo 2 →
 66:(14,15) casa amarillo 3 → 67:(14,14) casa amarillo 4 → 68:(14,13) casa amarillo 5 → 69:(13,14) casa amarillo 6 → 70:(13,13) casa amarillo 7 → 71:(11,11) META amarillo
 
