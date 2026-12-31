@@ -471,7 +471,7 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
     courtyardEscapeWaypointsYX: [
       { y: 6.5, x: 2.5 },
     ],
-    casaCoords: [{y:1,x:1},{y:1,x:2},{y:2,x:1},{y:2,x:2},{y:2,x:3},{y:3,x:2},{y:3,x:3}], // casa 1..7 (celdas lógicas Y,X)
+    casaCoords: [{y:5,x:1},{y:6,x:2},{y:7,x:2},{y:8,x:2},{y:9,x:2},{y:10,x:2},{y:10,x:1}], // casa 1..7 (celdas lógicas Y,X)
   },
   // Seat 1: Equipo Verde — salida en su X, casa en su esquina
   1: {
@@ -495,7 +495,7 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
     courtyardEscapeWaypointsYX: [
       { y: 2.5, x: 9.5 },
     ],
-    casaCoords: [{y:1,x:14},{y:2,x:14},{y:1,x:13},{y:2,x:13},{y:3,x:13},{y:2,x:12},{y:3,x:12}], // casa 1..7 (celdas lógicas Y,X)
+    casaCoords: [{y:1,x:10},{y:2,x:9},{y:2,x:8},{y:2,x:7},{y:2,x:6},{y:2,x:5},{y:1,x:5}], // casa 1..7 (celdas lógicas Y,X)
   },
   // Seat 2: Equipo Amarillo — salida en su X, casa en su esquina
   2: {
@@ -519,7 +519,7 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
     courtyardEscapeWaypointsYX: [
       { y: 9.5, x: 13.5 },
     ],
-    casaCoords: [{y:14,x:14},{y:14,x:13},{y:13,x:14},{y:13,x:13},{y:13,x:12},{y:12,x:13},{y:12,x:12}], // casa 1..7 (celdas lógicas Y,X)
+    casaCoords: [{y:10,x:14},{y:9,x:13},{y:8,x:13},{y:7,x:13},{y:6,x:13},{y:5,x:13},{y:5,x:14}], // casa 1..7 (celdas lógicas Y,X)
   },
   // Seat 3: Equipo Rojo — salida en su X, casa en su esquina
   3: {
@@ -543,7 +543,7 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
     courtyardEscapeWaypointsYX: [
       { y: 13.5, x: 6.5 },
     ],
-    casaCoords: [{y:14,x:1},{y:13,x:1},{y:14,x:2},{y:13,x:2},{y:12,x:2},{y:13,x:3},{y:12,x:3}], // casa 1..7 (celdas lógicas Y,X)
+    casaCoords: [{y:14,x:5},{y:13,x:6},{y:13,x:7},{y:13,x:8},{y:13,x:9},{y:13,x:10},{y:14,x:10}], // casa 1..7 (celdas lógicas Y,X)
   },
 };
 
