@@ -953,6 +953,7 @@ test('Audit 15. Policías Corruptos: casillas 3 reales (Azul/Rojo/Amarillo/Verde
           willCaptureTokenIds: ['dummy_victim'],
           willReachMeta: false,
           willLandSafeShadow: false,
+          routeChoice: null,
         },
       ],
     };
