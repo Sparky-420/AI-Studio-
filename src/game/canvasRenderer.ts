@@ -1,9 +1,10 @@
 import {
-  ALT_SAFE_LANES,
+  CASAS_SEGURAS,
   BIFURCATION_BY_TRACK,
   GRID_COUNT,
   INTERFACE_H,
   INTERFACE_W,
+  PATIO_ROWS_1_BASED,
   ROWS,
   SEAT_GEOMETRIES,
   TRACK_GRID_COORDS,
@@ -22,12 +23,12 @@ import {
   drawPolicePawn,
   getPrisonerFacingDirection,
 } from './characterPresentation';
-import { type CourtyardPose, getCourtyardPrisonerPose } from './courtyardAmbience';
+import { type PatioPose, getPatioPrisonerPose } from './patioAmbience';
 import { COLOR_PALETTE } from './i18n';
 import { type ResolvedPalacioTheme, resolvePalacioTheme } from './themes';
 import type {
-  AltLanePos,
-  AltLaneSide,
+  CasaSeguraPos,
+  CasaSeguraSide,
   GameState,
   GridCoordYX,
   LegalMoveOption,
@@ -279,8 +280,9 @@ export class LecumberriCanvasRenderer {
     color: PlayerColor;
     fromSteps: number;
     toSteps: number;
-    fromAltLane: AltLanePos | null;
-    toAltLane: AltLanePos | null;
+    fromCasaSegura: CasaSeguraPos | null;
+    toCasaSegura: CasaSeguraPos | null;
+    routeChoice?: 'RECTA' | 'SEGURA' | null;
     isEscape: boolean;
     pendingCaptures?: PendingCaptureVisual[];
     onStep?: (stepIdx: number) => void;
@@ -293,7 +295,7 @@ export class LecumberriCanvasRenderer {
     };
 
     if (params.isEscape) {
-      const livePose = getCourtyardPrisonerPose(params.seatIndex, params.tokenNumber, this.time);
+      const livePose = getPatioPrisonerPose(params.seatIndex, params.tokenNumber, this.time);
       pathGeomPointsYX.push(
         ...getEscapePathGeomYX(
           params.seatIndex,
@@ -308,33 +310,57 @@ export class LecumberriCanvasRenderer {
         const idx = (params.fromTrackIndex + k) % 60;
         pushTileCenter(TRACK_GRID_COORDS[idx]);
       }
-    } else if (params.toAltLane) {
+    } else if (params.toCasaSegura) {
       const startSlot =
-        params.fromAltLane && params.fromAltLane.side === params.toAltLane.side
-          ? params.fromAltLane.slot
+        params.fromCasaSegura && params.fromCasaSegura.side === params.toCasaSegura.side
+          ? params.fromCasaSegura.slot
           : 0;
-      if (!params.fromAltLane) {
-        const laneSpec = ALT_SAFE_LANES[params.toAltLane.side];
+      if (!params.fromCasaSegura) {
+        const laneSpec = CASAS_SEGURAS[params.toCasaSegura.side];
         const seatSalida = SEAT_GEOMETRIES[params.seatIndex].salidaIndex;
         const bifStep = (laneSpec.bifurcationTrackIdx - seatSalida + 60) % 60;
         for (let s = params.fromSteps; s <= bifStep; s++) {
           pushTileCenter(getTokenGridPoint(params.seatIndex, params.tokenNumber, s, null));
         }
       }
-      for (let slot = startSlot; slot <= params.toAltLane.slot; slot++) {
+      for (let slot = startSlot; slot <= params.toCasaSegura.slot; slot++) {
         pushTileCenter(
           getTokenGridPoint(params.seatIndex, params.tokenNumber, params.toSteps, {
-            side: params.toAltLane.side,
+            side: params.toCasaSegura.side,
             slot,
           })
         );
       }
-    } else if (params.fromAltLane) {
-      const laneSpec = ALT_SAFE_LANES[params.fromAltLane.side];
-      for (let slot = params.fromAltLane.slot; slot < laneSpec.coordsYX.length; slot++) {
+    } else if (params.routeChoice === 'SEGURA' && !params.fromCasaSegura && !params.toCasaSegura) {
+      // Atravesó toda la casa segura: 14 -> 1..7 -> convergencia 4 -> destino.
+      const seatSalida = SEAT_GEOMETRIES[params.seatIndex].salidaIndex;
+      const laneSpec = Object.values(CASAS_SEGURAS).find((lane) => {
+        const bifStep = (lane.bifurcationTrackIdx - seatSalida + 60) % 60;
+        return bifStep >= params.fromSteps && bifStep < 54;
+      });
+      if (laneSpec) {
+        const bifStep = (laneSpec.bifurcationTrackIdx - seatSalida + 60) % 60;
+        for (let st = params.fromSteps; st <= bifStep; st++) {
+          pushTileCenter(getTokenGridPoint(params.seatIndex, params.tokenNumber, st, null));
+        }
+        for (let slot = 0; slot <= 6; slot++) {
+          pushTileCenter(
+            getTokenGridPoint(params.seatIndex, params.tokenNumber, bifStep, {
+              side: laneSpec.side,
+              slot,
+            })
+          );
+        }
+        for (let st = bifStep + 5; st <= params.toSteps; st++) {
+          pushTileCenter(getTokenGridPoint(params.seatIndex, params.tokenNumber, st, null));
+        }
+      }
+    } else if (params.fromCasaSegura) {
+      const laneSpec = CASAS_SEGURAS[params.fromCasaSegura.side];
+      for (let slot = params.fromCasaSegura.slot; slot < laneSpec.coordsYX.length; slot++) {
         pushTileCenter(
           getTokenGridPoint(params.seatIndex, params.tokenNumber, params.fromSteps, {
-            side: params.fromAltLane.side,
+            side: params.fromCasaSegura.side,
             slot,
           })
         );
@@ -358,7 +384,7 @@ export class LecumberriCanvasRenderer {
           params.seatIndex,
           params.tokenNumber,
           params.toSteps,
-          params.toAltLane,
+          params.toCasaSegura,
           Boolean(params.isPolice)
         )
       );
@@ -575,7 +601,7 @@ export class LecumberriCanvasRenderer {
 
   /**
    * Skin Navidad 100% código: el mapa lo dibuja el motor desde ROWS y
-   * ALT_SAFE_LANES (COORDENADAS-Y-RUTA-POLEANA.md), exacto casilla por casilla.
+   * CASAS_SEGURAS (COORDENADAS-Y-RUTA-POLEANA.md), exacto casilla por casilla.
    * La imagen solo aporta el ambiente; ninguna casilla viene del arte.
    */
 
@@ -622,7 +648,7 @@ export class LecumberriCanvasRenderer {
    *  - Amarillo (right): -90 deg (bottom-to-top)
    *  - Verde (top):      180 deg (right-to-left, de cabeza)
    */
-  private getOrientationAngleForSide(side: AltLaneSide | PlayerColor): number {
+  private getOrientationAngleForSide(side: CasaSeguraSide | PlayerColor): number {
     switch (side) {
       case 'left':
       case 'blue':
@@ -649,11 +675,11 @@ export class LecumberriCanvasRenderer {
 
   /**
    * Clean pure Poleana board with no background artwork, textures, or lighting overlays.
-   * Renders strictly from ROWS, ALT_SAFE_LANES, and the 76-cell central patio
+   * Renders strictly from ROWS, CASAS_SEGURAS, and the 76-cell central patio
    * defined in CONCEPTOS-Y-PATIO-POLEANA.md.
    */
   private drawRepairedBoardSurface(ctx: CanvasRenderingContext2D) {
-    const laneColorBySide: Record<AltLaneSide, PlayerColor> = {
+    const laneColorBySide: Record<CasaSeguraSide, PlayerColor> = {
       left: 'blue',
       bottom: 'red',
       right: 'yellow',
@@ -697,22 +723,10 @@ export class LecumberriCanvasRenderer {
       ctx.stroke();
     }
 
-    // 2. Clean 76-cell central patio (1-indexed rows 4..13 from CONCEPTOS-Y-PATIO-POLEANA.md,
-    //    shifted 0.5 inward along the 4 inner faces: 3.5..12.5)
-    const patioRows: Array<[number, number, number]> = [
-      [3, 6, 9],
-      [4, 5, 10],
-      [5, 4, 11],
-      [6, 3, 12],
-      [7, 3, 12],
-      [8, 3, 12],
-      [9, 3, 12],
-      [10, 4, 11],
-      [11, 5, 10],
-      [12, 6, 9],
-    ];
-    for (const [ry, xStart, xEnd] of patioRows) {
-      for (let rx = xStart; rx <= xEnd; rx++) {
+    // 2. Patio canónico de 76 casillas (misma tabla lógica PATIO_ROWS_1_BASED).
+    for (const [fila, colStart, colEnd] of PATIO_ROWS_1_BASED) {
+      const ry = fila - 1;
+      for (let rx = colStart - 1; rx <= colEnd - 1; rx++) {
         this.drawGridQuadYX(ctx, ry, rx, ry + 1, rx + 1);
         ctx.fillStyle = '#1E293B';
         ctx.fill();
@@ -799,7 +813,7 @@ export class LecumberriCanvasRenderer {
             isSafeFrame: cell.isSafe && cell.color !== null,
             laneColor: null,
           });
-        } else if (cell.kind === 'BASE_CELL' && cell.color) {
+        } else if (cell.kind === 'META_ZIGZAG' && cell.color) {
           tiles.push({
             sortY: cell.centerY,
             cy: cell.centerY,
@@ -811,17 +825,17 @@ export class LecumberriCanvasRenderer {
             isSafeFrame: false,
             laneColor: null,
           });
-        } else if (cell.kind === 'ALT_SAFE_LANE' && cell.altLane) {
+        } else if (cell.kind === 'CASA_SEGURA' && cell.casaSegura) {
           tiles.push({
             sortY: cell.centerY,
             cy: cell.centerY,
             cx: cell.centerX,
             half: 0.455,
             label: cell.label,
-            angle: this.getOrientationAngleForSide(cell.altLane.side),
+            angle: this.getOrientationAngleForSide(cell.casaSegura.side),
             color: null,
             isSafeFrame: false,
-            laneColor: laneColorBySide[cell.altLane.side],
+            laneColor: laneColorBySide[cell.casaSegura.side],
           });
         }
       }
@@ -1075,7 +1089,7 @@ export class LecumberriCanvasRenderer {
       ctx.stroke();
     }
 
-    // 3. Perspective axis headers: X columns (0..15) along top, Y rows (0..15) along left
+    // 3. Escala canónica 1-16: cada número en el centro de su casilla (columna arriba, fila izquierda)
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
 
@@ -1089,7 +1103,7 @@ export class LecumberriCanvasRenderer {
     ctx.stroke();
     ctx.fillStyle = '#38BDF8';
     ctx.font = '800 7.5px "JetBrains Mono", monospace';
-    ctx.fillText('(Y,X)', originTag.x, originTag.y + 0.5);
+    ctx.fillText('(fila,col)', originTag.x, originTag.y + 0.5);
 
     for (let x = 0; x < GRID_COUNT; x++) {
       const p = geometricToScreen(-0.30, x + 0.5);
@@ -1099,7 +1113,7 @@ export class LecumberriCanvasRenderer {
       ctx.fill();
       ctx.fillStyle = '#BAE6FD';
       ctx.font = '700 8px "JetBrains Mono", monospace';
-      ctx.fillText(String(x), p.x, p.y + 0.5);
+      ctx.fillText(String(x + 1), p.x, p.y + 0.5);
     }
 
     for (let y = 0; y < GRID_COUNT; y++) {
@@ -1111,11 +1125,11 @@ export class LecumberriCanvasRenderer {
       ctx.fill();
       ctx.fillStyle = '#FDE68A';
       ctx.font = `700 ${depthFont}px "JetBrains Mono", monospace`;
-      ctx.fillText(String(y), p.x, p.y + 0.5);
+      ctx.fillText(String(y + 1), p.x, p.y + 0.5);
     }
 
-    // 4. Inner Safe Lanes (ALT_SAFE_LANE 1..7) directional bridge lines
-    for (const lane of Object.values(ALT_SAFE_LANES)) {
+    // 4. Casas/zonas seguras 1..7: divergencia 14 -> 1..7 -> convergencia 4
+    for (const lane of Object.values(CASAS_SEGURAS)) {
       const bif = getCoordYXForTrackIndex(lane.bifurcationTrackIdx);
       const conv = getCoordYXForTrackIndex(lane.convergenceTrackIdx);
       const pts = [
@@ -1132,13 +1146,13 @@ export class LecumberriCanvasRenderer {
       ctx.setLineDash([]);
     }
 
-    // 5. Casa de cada equipo: desde su 9 propio por su zigzag 1..7 (meta al brincar del 7)
+    // 5. Meta de cada equipo: desde su 9 propio por su zigzag 1..7 (termina en el 7)
     for (const seat of Object.values(SEAT_GEOMETRIES)) {
       const pal = COLOR_PALETTE[seat.color];
-      const entry = getCoordYXForTrackIndex(seat.casaEntryIndex);
+      const entry = getCoordYXForTrackIndex(seat.metaEntryIndex);
       const pts = [
         gridToScreen(entry.y, entry.x),
-        ...seat.casaCoords.map((gp) => gridToScreen(gp.y, gp.x)),
+        ...seat.metaCoords.map((gp) => gridToScreen(gp.y, gp.x)),
       ];
       ctx.strokeStyle = `${pal.hex}99`;
       ctx.lineWidth = 1.8;
@@ -1147,20 +1161,20 @@ export class LecumberriCanvasRenderer {
       ctx.stroke();
     }
 
-    // 6. Cell-level labels & (Y,X) coordinates centered on active ROWS[y][x] cells
+    // 6. Etiquetas y coordenadas canónicas (fila,columna) 1-16 centradas en cada casilla
     const salidaSet = new Set(Object.values(SEAT_GEOMETRIES).map((s) => s.salidaIndex));
-    const casaEntrySet = new Set(Object.values(SEAT_GEOMETRIES).map((s) => s.casaEntryIndex));
+    const metaEntrySet = new Set(Object.values(SEAT_GEOMETRIES).map((s) => s.metaEntryIndex));
 
     for (let y = 0; y < GRID_COUNT; y++) {
       for (let x = 0; x < GRID_COUNT; x++) {
         const cell = ROWS[y][x];
-        if (cell.kind === 'COURTYARD') continue;
+        if (cell.kind === 'PATIO' || cell.kind === 'CARCEL') continue;
 
         const c = geometricToScreen(cell.centerY, cell.centerX); // centro real (desplazado en zona segura 2..6)
         const depthScale = 0.88 + (y / 16) * 0.16;
 
         // Subtle perspective frame per logical cell type
-        if (cell.kind === 'ALT_SAFE_LANE') {
+        if (cell.kind === 'CASA_SEGURA') {
           this.drawGridQuadYX(
             ctx,
             cell.centerY - 0.44,
@@ -1173,7 +1187,7 @@ export class LecumberriCanvasRenderer {
           ctx.strokeStyle = 'rgba(52, 211, 153, 0.6)';
           ctx.lineWidth = 1.05;
           ctx.stroke();
-        } else if (cell.kind === 'BASE_CELL' && cell.color) {
+        } else if (cell.kind === 'META_ZIGZAG' && cell.color) {
           this.drawGridQuadYX(ctx, y + 0.08, x + 0.08, y + 0.92, x + 0.92);
           ctx.strokeStyle = `${COLOR_PALETTE[cell.color].hex}70`;
           ctx.lineWidth = 0.95;
@@ -1181,8 +1195,8 @@ export class LecumberriCanvasRenderer {
         } else if (cell.kind === 'PERIMETER') {
           const isSalida = cell.trackIndex !== null && salidaSet.has(cell.trackIndex);
           const isBif = cell.trackIndex !== null && BIFURCATION_BY_TRACK[cell.trackIndex] !== undefined;
-          const isCasaEntry = cell.trackIndex !== null && casaEntrySet.has(cell.trackIndex);
-          if (isSalida || isBif || isCasaEntry || cell.color) {
+          const isMetaEntry = cell.trackIndex !== null && metaEntrySet.has(cell.trackIndex);
+          if (isSalida || isBif || isMetaEntry || cell.color) {
             this.drawGridQuadYX(ctx, y + 0.06, x + 0.06, y + 0.94, x + 0.94);
             ctx.strokeStyle = cell.color
               ? `${COLOR_PALETTE[cell.color].hex}B8`
@@ -1195,11 +1209,12 @@ export class LecumberriCanvasRenderer {
         }
 
         // Cell label + micro (y,x) text with clean dark halo for high legibility
-        const mainText = cell.kind === 'ALT_SAFE_LANE' ? `S${cell.label}` : cell.label;
-        const coordText = `${y},${x}`;
+        const mainText = cell.label;
+        const fmtCoord = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+        const coordText = `${fmtCoord(cell.centerY + 0.5)},${fmtCoord(cell.centerX + 0.5)}`;
 
         const mainColor =
-          cell.kind === 'ALT_SAFE_LANE'
+          cell.kind === 'CASA_SEGURA'
             ? '#6EE7B7'
             : cell.color
               ? COLOR_PALETTE[cell.color].hex
@@ -1226,15 +1241,15 @@ export class LecumberriCanvasRenderer {
   }
 
   /**
-   * Renders live (Y,X) motor linkage: hovered tile highlight + inspector tag and
-   * selected/hopping prisoner destination (Y,X) tags directly from LegalMoveOption.toCoordYX.
+   * Renders live (fila,columna) motor linkage: hovered tile highlight + inspector tag and
+   * selected/hopping prisoner destination (fila,columna) tags directly from LegalMoveOption.toCoordYX.
    */
   private drawCoordinateInspectorOverlay(ctx: CanvasRenderingContext2D, state: GameState) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // 1. Live destination (Y,X) badge for selected token moves
+    // 1. Live destination (fila,columna) badge for selected token moves
     if (state.phase === 'SELECCIONANDO_REO' && state.selectedTokenId) {
       const current = state.players[state.currentPlayerIdx];
       const moves = state.legalMoves.filter((m) => m.tokenId === state.selectedTokenId);
@@ -1251,10 +1266,10 @@ export class LecumberriCanvasRenderer {
           tok.tokenNumber,
           m.toSteps,
           0,
-          m.toAltLane,
+          m.toCasaSegura,
           Boolean(tok.isPolice)
         );
-        const tag = `(${m.toCoordYX.y},${m.toCoordYX.x})`;
+        const tag = `(${m.toCoordYX.y + 1},${m.toCoordYX.x + 1})`;
         ctx.font = '800 8.5px "JetBrains Mono", monospace';
         const w = ctx.measureText(tag).width + 8;
         ctx.fillStyle = 'rgba(8, 13, 22, 0.9)';
@@ -1269,7 +1284,7 @@ export class LecumberriCanvasRenderer {
       }
     }
 
-    // 2. Live (Y,X) tag under hopping prisoner or active police officer during movement animation
+    // 2. Live (fila,columna) tag under hopping prisoner or active police officer during movement animation
     if (this.hopAnim) {
       const h = this.hopAnim;
       const idx0 = Math.floor(h.progress);
@@ -1283,7 +1298,7 @@ export class LecumberriCanvasRenderer {
       const p1 = geometricToScreen(gp1.y, gp1.x);
       const ix = p0.x + (p1.x - p0.x) * frac;
       const iy = p0.y + (p1.y - p0.y) * frac;
-      const tag = `(${currLogical.y},${currLogical.x})`;
+      const tag = `(${currLogical.y + 1},${currLogical.x + 1})`;
       ctx.font = '800 8.5px "JetBrains Mono", monospace';
       const w = ctx.measureText(tag).width + 8;
       ctx.fillStyle = 'rgba(8, 13, 22, 0.92)';
@@ -1314,7 +1329,7 @@ export class LecumberriCanvasRenderer {
       const p1 = geometricToScreen(gp1.y, gp1.x);
       const ix = p0.x + (p1.x - p0.x) * frac;
       const iy = p0.y + (p1.y - p0.y) * frac;
-      const tag = `(${currLogical.y},${currLogical.x})`;
+      const tag = `(${currLogical.y + 1},${currLogical.x + 1})`;
       ctx.font = '800 8.5px "JetBrains Mono", monospace';
       const w = ctx.measureText(tag).width + 8;
       ctx.fillStyle = 'rgba(8, 13, 22, 0.92)';
@@ -1328,12 +1343,12 @@ export class LecumberriCanvasRenderer {
       ctx.fillText(tag, ix, iy + 14.5);
     }
 
-    // 3. Hovered cell perspective quad + exact (Y,X) / (Y+0.5,X+0.5) / ROWS readout
+    // 3. Hovered cell perspective quad + exact (fila,columna) / (Y+0.5,X+0.5) / ROWS readout
     if (this.hoveredCoord) {
       const { y, x } = this.hoveredCoord;
       const cell = ROWS[y]?.[x];
       if (cell) {
-        if (cell.kind === 'ALT_SAFE_LANE') {
+        if (cell.kind === 'CASA_SEGURA') {
           this.drawGridQuadYX(
             ctx,
             cell.centerY - 0.5,
@@ -1351,7 +1366,7 @@ export class LecumberriCanvasRenderer {
         ctx.stroke();
 
         const c = geometricToScreen(cell.centerY, cell.centerX); // centro real (desplazado en zona segura 2..6)
-        const info = `(${y},${x}) · c(${cell.centerY.toFixed(1)},${cell.centerX.toFixed(1)}) · ${cell.id}${cell.label ? ` [${cell.label}]` : ''}`;
+        const info = `(${y + 1},${x + 1}) · centro(${(cell.centerY + 0.5).toFixed(1)},${(cell.centerX + 0.5).toFixed(1)}) · ${cell.id}${cell.label ? ` [${cell.label}]` : ''}`;
         ctx.font = '700 9.5px "JetBrains Mono", monospace';
         const tw = ctx.measureText(info).width + 14;
         const bx = Math.max(310 + tw / 2, Math.min(1030 - tw / 2, c.x));
@@ -1391,7 +1406,7 @@ export class LecumberriCanvasRenderer {
       if (selTok && firstMove) {
         const pts: ScreenPoint[] = [];
         if (firstMove.priorityTier === 'SACAR') {
-          const livePose = getCourtyardPrisonerPose(current.seatIndex, selTok.tokenNumber, this.time);
+          const livePose = getPatioPrisonerPose(current.seatIndex, selTok.tokenNumber, this.time);
           const escapePts = getEscapePathGeomYX(
             current.seatIndex,
             selTok.tokenNumber,
@@ -1408,13 +1423,13 @@ export class LecumberriCanvasRenderer {
             const c = TRACK_GRID_COORDS[(startTrack + k) % 60];
             pts.push(gridToScreen(c.y, c.x, 6));
           }
-        } else if (firstMove.toAltLane) {
+        } else if (firstMove.toCasaSegura) {
           const startSlot =
-            selTok.altLane && selTok.altLane.side === firstMove.toAltLane.side
-              ? selTok.altLane.slot + 1
+            selTok.casaSegura && selTok.casaSegura.side === firstMove.toCasaSegura.side
+              ? selTok.casaSegura.slot + 1
               : 0;
-          if (!selTok.altLane) {
-            const laneSpec = ALT_SAFE_LANES[firstMove.toAltLane.side];
+          if (!selTok.casaSegura) {
+            const laneSpec = CASAS_SEGURAS[firstMove.toCasaSegura.side];
             const seatSalida = SEAT_GEOMETRIES[current.seatIndex].salidaIndex;
             const bifStep = (laneSpec.bifurcationTrackIdx - seatSalida + 60) % 60;
             for (let s = selTok.stepsWalked; s <= bifStep; s++) {
@@ -1427,24 +1442,47 @@ export class LecumberriCanvasRenderer {
                 selTok.tokenNumber,
                 selTok.stepsWalked,
                 6,
-                selTok.altLane
+                selTok.casaSegura
               )
             );
           }
-          for (let slot = startSlot; slot <= firstMove.toAltLane.slot; slot++) {
+          for (let slot = startSlot; slot <= firstMove.toCasaSegura.slot; slot++) {
             pts.push(
               getTokenWorldPoint(current.seatIndex, selTok.tokenNumber, firstMove.toSteps, 6, {
-                side: firstMove.toAltLane.side,
+                side: firstMove.toCasaSegura.side,
                 slot,
               })
             );
           }
-        } else if (selTok.altLane) {
-          const laneSpec = ALT_SAFE_LANES[selTok.altLane.side];
-          for (let slot = selTok.altLane.slot; slot < laneSpec.coordsYX.length; slot++) {
+        } else if (firstMove.routeChoice === 'SEGURA' && !selTok.casaSegura && !firstMove.toCasaSegura) {
+          const seatSalida = SEAT_GEOMETRIES[current.seatIndex].salidaIndex;
+          const laneSpec = Object.values(CASAS_SEGURAS).find((lane) => {
+            const bifStep = (lane.bifurcationTrackIdx - seatSalida + 60) % 60;
+            return bifStep >= selTok.stepsWalked && bifStep < 54;
+          });
+          if (laneSpec) {
+            const bifStep = (laneSpec.bifurcationTrackIdx - seatSalida + 60) % 60;
+            for (let st = selTok.stepsWalked; st <= bifStep; st++) {
+              pts.push(getTokenWorldPoint(current.seatIndex, selTok.tokenNumber, st, 6, null));
+            }
+            for (let slot = 0; slot <= 6; slot++) {
+              pts.push(
+                getTokenWorldPoint(current.seatIndex, selTok.tokenNumber, bifStep, 6, {
+                  side: laneSpec.side,
+                  slot,
+                })
+              );
+            }
+            for (let st = bifStep + 5; st <= firstMove.toSteps; st++) {
+              pts.push(getTokenWorldPoint(current.seatIndex, selTok.tokenNumber, st, 6, null));
+            }
+          }
+        } else if (selTok.casaSegura) {
+          const laneSpec = CASAS_SEGURAS[selTok.casaSegura.side];
+          for (let slot = selTok.casaSegura.slot; slot < laneSpec.coordsYX.length; slot++) {
             pts.push(
               getTokenWorldPoint(current.seatIndex, selTok.tokenNumber, selTok.stepsWalked, 6, {
-                side: selTok.altLane.side,
+                side: selTok.casaSegura.side,
                 slot,
               })
             );
@@ -1495,7 +1533,7 @@ export class LecumberriCanvasRenderer {
         tok.tokenNumber,
         m.toSteps,
         0,
-        m.toAltLane,
+        m.toCasaSegura,
         Boolean(tok.isPolice)
       );
       const key = `${Math.round(spt.x)}_${Math.round(spt.y)}`;
@@ -1507,7 +1545,7 @@ export class LecumberriCanvasRenderer {
         ? '#EF4444'
         : m.willReachMeta
           ? '#22C55E'
-          : m.toAltLane
+          : m.toCasaSegura
             ? '#FACC15'
             : tok.isPolice
               ? '#F59E0B'
@@ -1554,11 +1592,11 @@ export class LecumberriCanvasRenderer {
       isTower: boolean;
       isPolice: boolean;
       facingDir: 1 | -1;
-      ambientPose?: CourtyardPose;
+      ambientPose?: PatioPose;
       stridePhase?: number;
     }> = [];
 
-    // A. Unreleased prisoners roaming freely inside the open central octagonal courtyard (no bars/cages)
+    // A. Unreleased prisoners roaming freely inside the open central octagonal patio (no bars/cages)
     // AND B. Active board tokens (inmates on circuit/safe/cantón/libertad + optional corrupt police on track)
     state.players.forEach((p) => {
       p.tokens.forEach((tok) => {
@@ -1581,12 +1619,12 @@ export class LecumberriCanvasRenderer {
               location: 'TRACK',
               prisonState: 'EN_CIRCUITO',
               stepsWalked: pendingCap.fromSteps,
-              altLane: null,
+              casaSegura: null,
             }
           : tok;
 
-        if (!effTok.isPolice && effTok.prisonState === 'ENCARCELADO') {
-          const pose = getCourtyardPrisonerPose(p.seatIndex, effTok.tokenNumber, this.time);
+        if (!effTok.isPolice && effTok.prisonState === 'EN_PATIO') {
+          const pose = getPatioPrisonerPose(p.seatIndex, effTok.tokenNumber, this.time);
           const spt = geometricToScreen(pose.geomYX.y, pose.geomYX.x);
           const depthScale = (0.72 + (pose.geomYX.y / 16) * 0.24) * 0.88;
           renderList.push({
@@ -1611,7 +1649,7 @@ export class LecumberriCanvasRenderer {
           p.seatIndex,
           effTok.tokenNumber,
           effTok.stepsWalked,
-          effTok.altLane,
+          effTok.casaSegura,
           Boolean(effTok.isPolice)
         );
         const key = `${gp.y.toFixed(2)}_${gp.x.toFixed(2)}`;
@@ -1642,7 +1680,7 @@ export class LecumberriCanvasRenderer {
           item.seatIndex,
           item.token.tokenNumber,
           item.token.stepsWalked,
-          item.token.altLane,
+          item.token.casaSegura,
           Boolean(item.token.isPolice)
         );
         const spt = gridToScreen(gp.y, gp.x);
@@ -1937,7 +1975,7 @@ export class LecumberriCanvasRenderer {
         tok.tokenNumber,
         m.toSteps,
         0,
-        m.toAltLane,
+        m.toCasaSegura,
         Boolean(tok.isPolice)
       );
       if (Math.hypot(sx - spt.x, sy - spt.y) <= 22) {
@@ -1945,16 +1983,16 @@ export class LecumberriCanvasRenderer {
       }
     }
 
-    // 3. Movable figurines (reads live courtyard ambient pose for unreleased inmates)
+    // 3. Movable figurines (reads live patio ambient pose for unreleased inmates)
     const movableIds = new Set(state.legalMoves.map((m) => m.tokenId));
     let closestTokenId: string | null = null;
     let closestDist = 24;
     for (const tok of current.tokens) {
       if (!movableIds.has(tok.id)) continue;
       const spt =
-        !tok.isPolice && tok.prisonState === 'ENCARCELADO'
+        !tok.isPolice && tok.prisonState === 'EN_PATIO'
           ? (() => {
-              const pose = getCourtyardPrisonerPose(current.seatIndex, tok.tokenNumber, this.time);
+              const pose = getPatioPrisonerPose(current.seatIndex, tok.tokenNumber, this.time);
               return geometricToScreen(pose.geomYX.y, pose.geomYX.x);
             })()
           : getTokenWorldPoint(
@@ -1962,7 +2000,7 @@ export class LecumberriCanvasRenderer {
               tok.tokenNumber,
               tok.stepsWalked,
               0,
-              tok.altLane,
+              tok.casaSegura,
               Boolean(tok.isPolice)
             );
       const d = Math.hypot(sx - spt.x, sy - (spt.y - 10));
@@ -1984,7 +2022,7 @@ export class LecumberriCanvasRenderer {
         current.seatIndex,
         tok.tokenNumber,
         m.toSteps,
-        m.toAltLane,
+        m.toCasaSegura,
         Boolean(tok.isPolice)
       );
       if (Math.hypot(clickedGeom.y - (destGrid.y + 0.5), clickedGeom.x - (destGrid.x + 0.5)) <= 0.75) {

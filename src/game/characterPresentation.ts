@@ -1,9 +1,9 @@
-import type { CourtyardPose } from './courtyardAmbience';
+import type { PatioPose } from './patioAmbience';
 import { PAWN_FINISH_PALETTES } from './themes';
 import type { PawnFinishId, PlayerColor } from './types';
 
 /**
- * Pure presentation layer for Lecumberri prisoners in the open central courtyard
+ * Pure presentation layer for Lecumberri prisoners in the open central patio
  * and optional corrupt policemen on the outer circuit.
  * Zero interior jail bars or cages; separated from rulesEngine/boardGeometry for Godot 4.8.
  */
@@ -24,7 +24,7 @@ export function drawInmatePawn(
   isTower: boolean,
   facingDir: 1 | -1,
   time: number,
-  ambientPose?: CourtyardPose,
+  ambientPose?: PatioPose,
   stridePhase = 0,
   pawnFinish: PawnFinishId = 'classic',
   accentHex = '#38BDF8'

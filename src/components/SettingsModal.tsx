@@ -182,7 +182,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }}
             >
               <div className="flex items-center gap-3 min-w-0">
-                {/* Mini Courtyard Board Preview Thumbnail */}
+                {/* Mini Patio Board Preview Thumbnail */}
                 <div
                   className="relative h-12 w-16 shrink-0 overflow-hidden rounded-md border"
                   style={{ borderColor: resolved.border }}

@@ -74,7 +74,7 @@ interface GameBoardViewProps {
 }
 
 
-// Tight compound crop maximizing Lecumberri courtyard surface without clipping corner towers/jails
+// Tight compound crop maximizing Lecumberri patio surface without clipping corner towers/jails
 const SCENE_CROP = {
   x: 70,
   y: 96,
@@ -279,7 +279,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
         ? ownerTokens.find((t) => t.id === move.partnerTokenId)
         : undefined;
       const movedTokenNumber = movedToken?.tokenNumber ?? 0;
-      const fromAltLane = movedToken?.altLane ?? null;
+      const fromCasaSegura = movedToken?.casaSegura ?? null;
 
       // Explicit validation phase before animation
       const validated = validateMoveSelection(state, move);
@@ -399,8 +399,9 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
         color: resolution.movedToken.color,
         fromSteps: resolution.movedToken.fromSteps,
         toSteps: resolution.movedToken.toSteps,
-        fromAltLane,
-        toAltLane: resolution.movedToken.toAltLane,
+        fromCasaSegura,
+        toCasaSegura: resolution.movedToken.toCasaSegura,
+        routeChoice: resolution.movedToken.routeChoice,
         isEscape: resolution.movedToken.isEscape,
         pendingCaptures,
         onStep: (idx) => soundEngine.playStepHop(idx),
@@ -411,7 +412,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
             movedTokenNumber,
             resolution.movedToken.toSteps,
             0,
-            resolution.movedToken.toAltLane,
+            resolution.movedToken.toCasaSegura,
             Boolean(resolution.movedToken.isPolice)
           );
 
@@ -721,7 +722,16 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
     [gameState.legalMoves, gameState.selectedTokenId]
   );
 
-  const primaryActionMove = displayedMoves[0] || null;
+  // Si hay elección Ruta Recta / Ruta Segura para un mismo reo, el botón
+  // principal no decide por el jugador: debe tocar la ruta que quiere.
+  const hasRouteChoice = displayedMoves.some(
+    (m) =>
+      m.routeChoice !== null &&
+      displayedMoves.some(
+        (o) => o.tokenId === m.tokenId && o.routeChoice !== null && o.routeChoice !== m.routeChoice
+      )
+  );
+  const primaryActionMove = hasRouteChoice ? null : displayedMoves[0] || null;
 
   const getStatusText = (): string => {
     switch (gameState.phase) {
@@ -752,11 +762,11 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
 
   const tokenRoleLabel = (tok: TokenState) => {
     if (tok.isPolice) return s.policeShort;
-    if (tok.location === 'CELDA') return s.cellShort;
-    if (tok.location === 'ALT_LANE') return s.altSafeShort;
+    if (tok.location === 'PATIO') return s.cellShort;
+    if (tok.location === 'CASA_SEGURA') return s.altSafeShort;
     if (tok.location === 'TRACK') return s.trackShort;
-    if (tok.location === 'CASA') return s.casaShort;
-    return s.freeShort;
+    if (tok.location === 'META') return s.freeShort;
+    return s.trackShort;
   };
 
   const formatMoveLabel = (m: LegalMoveOption) => {
@@ -781,10 +791,12 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
       action = `${shortId} · ${s.escapeLabel}`;
     } else if (m.kind === 'ADVANCE_TOWER') {
       action = `${pairId} · ${s.towerMoveLabel} +${m.steps}`;
-    } else if (m.kind === 'ENTER_ALT_LANE') {
+    } else if (m.kind === 'ENTER_CASA_SEGURA' || m.routeChoice === 'SEGURA') {
       action = `${shortId} · ${s.safeRouteLabel} +${m.steps}`;
     } else if (m.kind === 'CAPTURE_BONUS_10') {
-      action = `${shortId} · ${s.bonus10Label}`;
+      action = `${shortId} · ${s.bonus10Label}${m.routeChoice === 'RECTA' ? ` · ${s.straightRouteLabel}` : ''}`;
+    } else if (m.routeChoice === 'RECTA') {
+      action = `${shortId} · ${s.straightRouteLabel} +${m.steps}`;
     } else if (m.isPoliceMove) {
       action = `${shortId} · ${s.policePatrolLabel} (+${m.steps})`;
     } else {
@@ -946,7 +958,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
             {gameState.players.map((p, idx) => {
               const pal = COLOR_PALETTE[p.color];
               const isActive = idx === gameState.currentPlayerIdx;
-              const freeCount = p.tokens.filter((t) => !t.isPolice && t.location === 'META').length;
+              const freeCount = p.tokens.filter((t) => !t.isPolice && t.location === 'META' && t.stepsWalked >= 61).length;
               return (
                 <div
                   key={p.id}
@@ -970,7 +982,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
             <span className="text-xs font-bold text-[#E0F2FE]">{statusText}</span>
           </div>
 
-          {/* Portrait Cropped Courtyard Stage */}
+          {/* Portrait Cropped Patio Stage */}
           <div
             ref={portraitStageRef}
             className="relative flex-1 min-h-0 w-full overflow-hidden bg-[#0B111A]"
@@ -1074,7 +1086,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                 }`}
               >
                 <Footprints className="w-5 h-5" />
-                <span className="text-xs">{canRoll ? s.rollDice : isEs ? 'MOVER' : 'MOVE'}</span>
+                <span className="text-xs">{canRoll ? s.rollDice : hasRouteChoice ? s.chooseRouteLabel : isEs ? 'MOVER' : 'MOVE'}</span>
               </button>
             </div>
           </aside>
@@ -1172,12 +1184,12 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                 {gameState.players.map((p, idx) => {
                   const pal = squadFinishPalette[p.color];
                   const isActive = idx === gameState.currentPlayerIdx;
-                  const cellCount = p.tokens.filter((t) => !t.isPolice && t.location === 'CELDA').length;
+                  const patioCount = p.tokens.filter((t) => !t.isPolice && t.location === 'PATIO').length;
                   const trackCount = p.tokens.filter(
-                    (t) => !t.isPolice && (t.location === 'TRACK' || t.location === 'ALT_LANE')
+                    (t) => !t.isPolice && t.location === 'TRACK'
                   ).length;
-                  const casaCount = p.tokens.filter((t) => !t.isPolice && t.location === 'CASA').length;
-                  const freeCount = p.tokens.filter((t) => !t.isPolice && t.location === 'META').length;
+                  const metaCount = p.tokens.filter((t) => !t.isPolice && t.location === 'CASA_SEGURA').length;
+                  const freeCount = p.tokens.filter((t) => !t.isPolice && t.location === 'META' && t.stepsWalked >= 61).length;
 
                   return (
                     <div
@@ -1219,13 +1231,13 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                       {/* Compact tabular counts */}
                       <div className="mt-1 grid grid-cols-4 gap-1 text-center font-mono-tabular text-[10px]">
                         <div className="rounded bg-[#070B11]/75 py-0.5 text-[#CBD5E1]" title={s.inCell}>
-                          {cellCount}
+                          {patioCount}
                         </div>
                         <div className="rounded bg-[#070B11]/75 py-0.5 text-[#38BDF8]" title={s.onTrack}>
                           {trackCount}
                         </div>
                         <div className="rounded bg-[#070B11]/75 py-0.5 text-[#FBBF24]" title={s.inCasa}>
-                          {casaCount}
+                          {metaCount}
                         </div>
                         <div
                           className="rounded bg-[#070B11]/75 py-0.5 font-bold text-[#22C55E]"
@@ -1462,9 +1474,11 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                   {canRoll
                     ? `${s.rollDice} · ${s.rollCta}`
                     : isSelecting
-                      ? isEs
-                        ? 'MOVER'
-                        : 'MOVE'
+                      ? hasRouteChoice
+                        ? s.chooseRouteLabel
+                        : isEs
+                          ? 'MOVER'
+                          : 'MOVE'
                       : statusText}
                 </span>
               </button>
@@ -1525,7 +1539,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                             </span>
                             {tok.codeName}
                           </span>
-                          {tok.location === 'META' && (
+                          {tok.location === 'META' && tok.stepsWalked >= 61 && (
                             <Check className="w-3 h-3 text-[#22C55E] shrink-0" />
                           )}
                         </button>
@@ -1743,7 +1757,7 @@ export const GameBoardView: React.FC<GameBoardViewProps> = ({
                     <span className="font-semibold text-[#F1EDE4]">{p.name}</span>
                   </div>
                   <div className="font-mono-tabular text-xs text-[#9AA3B0]">
-                    {p.tokens.filter((t) => !t.isPolice && t.location === 'META').length}/4 · {p.captures}{' '}
+                    {p.tokens.filter((t) => !t.isPolice && t.location === 'META' && t.stepsWalked >= 61).length}/4 · {p.captures}{' '}
                     {s.captures}
                   </div>
                 </div>

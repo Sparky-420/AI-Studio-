@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  ALT_SAFE_LANES,
+  CASAS_SEGURAS,
   BIFURCATION_BY_TRACK,
   BOARD_CELL_TABLE,
   CLASSIC_SAFE_TRACK_INDICES,
@@ -9,6 +10,7 @@ import {
   INTERFACE_W,
   META_STEP,
   MAX_TRACK_STEPS,
+  PATIO_ROWS_1_BASED,
   POLICE_HOME_STEPS,
   ROWS,
   SEAT_GEOMETRIES,
@@ -17,10 +19,10 @@ import {
   geometricToScreen,
   getColored3CellForColor,
   getCoordYXForTrackIndex,
-  getCourtyardAnchorYX,
-  getCourtyardVisualPoint,
+  getPatioAnchorYX,
+  getPatioVisualPoint,
   getEscapePathGeomYX,
-  getCasaMetaCell,
+  getMetaZigzagCell,
   getSalidaCell,
   getTokenGridPoint,
   getTokenLogicalPosition,
@@ -28,7 +30,7 @@ import {
   getTokenWorldPoint,
   getTrackIndexForSteps,
   gridToScreen,
-  isInsideCourtyardWalkable,
+  isInsidePatioWalkable,
   isTrackIndexSafe,
   logicalToGeometric,
   logicalToScreen,
@@ -36,7 +38,7 @@ import {
   screenToLogical,
 } from './boardGeometry';
 import { LecumberriCanvasRenderer } from './canvasRenderer';
-import { type CourtyardPose, getCourtyardPrisonerPose } from './courtyardAmbience';
+import { type PatioPose, getPatioPrisonerPose } from './patioAmbience';
 import {
   TURN_ORDER,
   advanceAfterAnimation,
@@ -131,11 +133,11 @@ test('1. Matriz lógica 16x16 tiene 256 celdas únicas y clasificación exacta',
       const cell = ROWS[y][x];
       assert.equal(cell.y, y);
       assert.equal(cell.x, x);
-      if (cell.kind === 'ALT_SAFE_LANE' && cell.altLane && cell.altLane.slot >= 1 && cell.altLane.slot <= 5) {
+      if (cell.kind === 'CASA_SEGURA' && cell.casaSegura && cell.casaSegura.slot >= 1 && cell.casaSegura.slot <= 5) {
         // Zona segura 2..6: centro desplazado media casilla (mapeo de Daniel)
-        const spec = ALT_SAFE_LANES[cell.altLane.side];
-        assert.equal(cell.centerY, spec.centersYX[cell.altLane.slot].y);
-        assert.equal(cell.centerX, spec.centersYX[cell.altLane.slot].x);
+        const spec = CASAS_SEGURAS[cell.casaSegura.side];
+        assert.equal(cell.centerY, spec.centersYX[cell.casaSegura.slot].y);
+        assert.equal(cell.centerX, spec.centersYX[cell.casaSegura.slot].x);
       } else {
         assert.equal(cell.centerY, y + 0.5);
         assert.equal(cell.centerX, x + 0.5);
@@ -154,11 +156,12 @@ test('1. Matriz lógica 16x16 tiene 256 celdas únicas y clasificación exacta',
     return acc;
   }, {});
   assert.equal(counts.PERIMETER, 60);
-  assert.equal(counts.BASE_CELL, 28);
-  assert.equal(counts.ALT_SAFE_LANE, 28);
+  assert.equal(counts.META_ZIGZAG, 28);
+  assert.equal(counts.CASA_SEGURA, 28);
   assert.equal(counts.CASA_LANE, undefined); // sin corredor de Cantón inventado
   assert.equal(counts.META_MARK, undefined); // sin pasos morados
-  assert.equal(counts.COURTYARD, 140);
+  assert.equal(counts.PATIO, 76); // patio lógico canónico
+  assert.equal(counts.CARCEL, 64); // resto de la interfaz (cárcel = toda la interfaz)
 });
 
 // 2. Strict (Y, X) convention
@@ -226,7 +229,7 @@ test('4. Casillas de color (9, X, 3) y 28 casillas de bases coinciden exactament
   assert.equal(ROWS[0][6].color, 'green');
   assert.equal(ROWS[0][6].label, '3');
 
-  assert.equal(ROWS[3][3].kind, 'BASE_CELL');
+  assert.equal(ROWS[3][3].kind, 'META_ZIGZAG');
   assert.equal(ROWS[3][3].color, 'blue');
   assert.equal(ROWS[3][3].label, '7');
   assert.equal(ROWS[3][12].color, 'green');
@@ -270,7 +273,7 @@ test('5. Circuito exterior de 60 casillas es continuo, único y matemáticamente
 // 6 & 7. Inner safe lanes & bifurcations / convergences
 test('6-7. Rutas interiores seguras 1..7 son continuas y conectan bifurcación 14 -> convergencia 4', () => {
   assert.deepEqual(BIFURCATION_BY_TRACK, { 5: 'left', 20: 'bottom', 35: 'right', 50: 'top' });
-  for (const spec of Object.values(ALT_SAFE_LANES)) {
+  for (const spec of Object.values(CASAS_SEGURAS)) {
     assert.equal(spec.coordsYX.length, 7);
     const bif = getCoordYXForTrackIndex(spec.bifurcationTrackIdx);
     const conv = getCoordYXForTrackIndex(spec.convergenceTrackIdx);
@@ -292,38 +295,39 @@ test('6-7. Rutas interiores seguras 1..7 son continuas y conectan bifurcación 1
 });
 
 // 8 & 9. Salida en X, casa desde el 9 y meta exacta
-test('8-9. Salida en la X, casa desde el 9 propio y meta exacta desde el 7', () => {
+test('8-9. Salida en la X, meta zigzag desde el 9 propio y llegada exacta al 7', () => {
   // X propia / 9 propio por asiento (mapeo de Daniel)
   assert.equal(SEAT_GEOMETRIES[0].salidaIndex, 6);
-  assert.equal(SEAT_GEOMETRIES[0].casaEntryIndex, 0);
+  assert.equal(SEAT_GEOMETRIES[0].metaEntryIndex, 0);
   assert.equal(SEAT_GEOMETRIES[1].salidaIndex, 51);
-  assert.equal(SEAT_GEOMETRIES[1].casaEntryIndex, 45);
+  assert.equal(SEAT_GEOMETRIES[1].metaEntryIndex, 45);
   assert.equal(SEAT_GEOMETRIES[2].salidaIndex, 36);
-  assert.equal(SEAT_GEOMETRIES[2].casaEntryIndex, 30);
+  assert.equal(SEAT_GEOMETRIES[2].metaEntryIndex, 30);
   assert.equal(SEAT_GEOMETRIES[3].salidaIndex, 21);
-  assert.equal(SEAT_GEOMETRIES[3].casaEntryIndex, 15);
+  assert.equal(SEAT_GEOMETRIES[3].metaEntryIndex, 15);
   assert.equal(MAX_TRACK_STEPS, 54);
-  assert.equal(META_STEP, 62);
-  // Sin pasos morados: esas celdas son patio
+  assert.equal(META_STEP, 61); // sin paso extra tras el zigzag 7
+  // Moradas (6,6),(6,11),(11,11),(11,6) 1-based: no son nada (patio sin etiqueta)
   for (const [y, x] of [[5,5],[5,10],[10,10],[10,5]] as const) {
-    assert.equal(ROWS[y][x].kind, 'COURTYARD');
+    assert.equal(ROWS[y][x].kind, 'PATIO');
+    assert.equal(ROWS[y][x].label, '');
   }
-  // Casa azul 1..7 en zigzag de su esquina
-  assert.deepEqual(SEAT_GEOMETRIES[0].casaCoords, [
+  // Meta azul 1..7 en zigzag de su esquina
+  assert.deepEqual(SEAT_GEOMETRIES[0].metaCoords, [
     {y:1,x:1},{y:1,x:2},{y:2,x:1},{y:2,x:2},{y:2,x:3},{y:3,x:2},{y:3,x:3},
   ]);
-  // Base verde corregida: 5 en (fila4,col14), 6 en (fila3,col13)
+  // Meta verde corregida: 5 en (fila4,col14), 6 en (fila3,col13)
   assert.equal(ROWS[3][13].label, '5');
   assert.equal(ROWS[2][12].label, '6');
-  // Meta exacta: en casa paso 60 (casilla 6), solo el 2 llega a meta (62)
+  // Llegada exacta: en meta paso 60 (zigzag 6), solo el 1 llega al 7 (61)
   const state = makeReadyState();
   state.players[0].tokens[0].prisonState = 'EN_META';
-  state.players[0].tokens[0].location = 'CASA';
+  state.players[0].tokens[0].location = 'META';
   state.players[0].tokens[0].stepsWalked = 60;
-  state.players[0].tokens[0].casaSlot = 5;
-  const res = resolveDiceRoll(state, [2, 3]);
-  assert.ok(res.nextState.legalMoves.some((m) => m.steps === 2 && m.willReachMeta));
-  assert.ok(!res.nextState.legalMoves.some((m) => m.steps === 3 || m.steps === 5));
+  state.players[0].tokens[0].metaSlot = 5;
+  const res = resolveDiceRoll(state, [1, 2]);
+  assert.ok(res.nextState.legalMoves.some((m) => m.steps === 1 && m.willReachMeta && m.toMetaSlot === 6));
+  assert.ok(!res.nextState.legalMoves.some((m) => m.steps === 2 || m.steps === 3));
 });
 // 10. Legal & illegal releases
 test('10. Tabla exacta de liberación: rechaza 6+1/6+2/6+4/6+5 y valida 1+5, 2+4, 3+3, 6+3 y 6+6', () => {
@@ -372,7 +376,7 @@ test('10. Tabla exacta de liberación: rechaza 6+1/6+2/6+4/6+5 y valida 1+5, 2+4
 });
 
 // 11. Captures & +10 bonus
-test('11. Captura en casilla vulnerable devuelve ficha rival a Celda (ENCARCELADO) y activa bono +10', () => {
+test('11. Captura en casilla vulnerable devuelve al rival al patio y activa bono +10 (sin decidir)', () => {
   const st = makeReadyState();
   const redIdx = st.players.findIndex((p) => p.color === 'red');
   assert.ok(redIdx >= 0);
@@ -397,8 +401,8 @@ test('11. Captura en casilla vulnerable devuelve ficha rival a Celda (ENCARCELAD
   const capMove = rolled.nextState.legalMoves[0];
   const applied = applyMoveOption(rolled.nextState, capMove);
   assert.equal(applied.capturedTokens.length, 1);
-  assert.equal(applied.nextState.players[redIdx].tokens[0].location, 'CELDA');
-  assert.equal(applied.nextState.players[redIdx].tokens[0].prisonState, 'ENCARCELADO');
+  assert.equal(applied.nextState.players[redIdx].tokens[0].location, 'PATIO');
+  assert.equal(applied.nextState.players[redIdx].tokens[0].prisonState, 'EN_PATIO');
   assert.equal(applied.nextState.players[redIdx].tokens[0].logicalCoordYX, null);
   assert.deepEqual(applied.nextState.pendingBonusSteps, [10]);
 
@@ -443,10 +447,10 @@ test('12. Torres bloquean el paso, son inmunes a captura y no pueden entrar a Ru
   const r2 = resolveDiceRoll(stTower, [2, 1]);
   assert.ok(r2.nextState.legalMoves.some((m) => m.kind === 'ADVANCE_TOWER' && m.partnerTokenId));
   assert.ok(
-    !r2.nextState.legalMoves.some((m) => m.kind === 'ENTER_ALT_LANE' && m.partnerTokenId)
+    !r2.nextState.legalMoves.some((m) => m.kind === 'ENTER_CASA_SEGURA' && m.partnerTokenId)
   );
   assert.ok(
-    r2.nextState.legalMoves.some((m) => m.kind === 'ENTER_ALT_LANE' && !m.partnerTokenId)
+    r2.nextState.legalMoves.some((m) => m.kind === 'ENTER_CASA_SEGURA' && !m.partnerTokenId)
   );
 });
 
@@ -494,7 +498,7 @@ test('14. Coherencia motor <-> renderizador (hitTest, fase SELECCIONANDO_REO y r
   const stateReady: GameState = { ...r.nextState, phase: 'SELECCIONANDO_REO' };
 
   const move = stateReady.legalMoves[0];
-  const destPt = getTokenWorldPoint(0, 0, move.toSteps, 0, move.toAltLane);
+  const destPt = getTokenWorldPoint(0, 0, move.toSteps, 0, move.toCasaSegura);
   const hitDest = renderer.hitTest(
     destPt.x / INTERFACE_W,
     destPt.y / INTERFACE_H,
@@ -518,12 +522,12 @@ test('14. Coherencia motor <-> renderizador (hitTest, fase SELECCIONANDO_REO y r
 
   const stGreen = makeReadyState(make4PlayerSetup(), 'green');
   stGreen.currentPlayerIdx = greenIdx;
-  stGreen.players[greenIdx].tokens[0].prisonState = 'EN_RUTA_SEGURA';
-  stGreen.players[greenIdx].tokens[0].location = 'ALT_LANE';
+  stGreen.players[greenIdx].tokens[0].prisonState = 'EN_CASA_SEGURA';
+  stGreen.players[greenIdx].tokens[0].location = 'CASA_SEGURA';
   stGreen.players[greenIdx].tokens[0].stepsWalked = 29; // divergencia roja relativa a X verde
-  stGreen.players[greenIdx].tokens[0].altLane = { side: 'bottom', slot: 6 };
+  stGreen.players[greenIdx].tokens[0].casaSegura = { side: 'bottom', slot: 6 };
   const rGreen = resolveDiceRoll(stGreen, [1, 2]);
-  const exitMove = rGreen.nextState.legalMoves.find((m) => m.toAltLane === null && m.steps === 1);
+  const exitMove = rGreen.nextState.legalMoves.find((m) => m.toCasaSegura === null && m.steps === 1);
   assert.ok(exitMove, 'Verde debe poder salir de la zona segura roja con 1 paso');
   assert.equal(exitMove!.toTrackIndex, 25); // convergencia (16,11)
   assert.deepEqual(exitMove!.toCoordYX, { y: 15, x: 10 });
@@ -535,8 +539,8 @@ test('14. Coherencia motor <-> renderizador (hitTest, fase SELECCIONANDO_REO y r
 // MANDATORY AUDIT SUITE (14 VERIFICATION ITEMS - SECTION 9)
 // ============================================================================
 
-// Audit 1, 2, 3: All 16 tokens start ENCARCELADO freely distributed inside the open central octagonal courtyard around the watchtower (no interior jails/bars)
-test('Audit 1-3. 16 reos inician ENCARCELADO en el patio central abierto alrededor de la torre (sin rejas interiores, fuera de esquinas, 1-7, Salida y Meta)', () => {
+// Audit 1, 2, 3: All 16 tokens start EN_PATIO freely distributed inside the open central octagonal patio around the watchtower (no interior jails/bars)
+test('Audit 1-3. 16 reos inician EN_PATIO en el patio central abierto alrededor de la torre (sin rejas interiores, fuera de esquinas, 1-7, Salida y Meta)', () => {
   const st = createInitialGameState(make4PlayerSetup());
   assert.equal(st.corruptPoliceEnabled, false);
   let totalTokens = 0;
@@ -544,52 +548,52 @@ test('Audit 1-3. 16 reos inician ENCARCELADO en el patio central abierto alreded
   for (const player of st.players) {
     assert.equal(player.tokens.length, 4);
     const salida = getSalidaCell(player.seatIndex);
-    const meta = getCasaMetaCell(player.seatIndex);
+    const meta = getMetaZigzagCell(player.seatIndex);
     const seat = SEAT_GEOMETRIES[player.seatIndex];
 
     for (const tok of player.tokens) {
       totalTokens += 1;
       assert.equal(tok.isPolice, false);
-      assert.equal(tok.prisonState, 'ENCARCELADO');
-      assert.equal(tok.location, 'CELDA');
+      assert.equal(tok.prisonState, 'EN_PATIO');
+      assert.equal(tok.location, 'PATIO');
       assert.equal(tok.stepsWalked, -1);
       assert.equal(tok.logicalCoordYX, null);
       assert.equal(tok.trackIndex, null);
-      assert.equal(tok.altLane, null);
-      assert.equal(tok.casaSlot, null);
+      assert.equal(tok.casaSegura, null);
+      assert.equal(tok.metaSlot, null);
 
       const logPos = getTokenLogicalPosition(tok, player.seatIndex);
-      assert.equal(logPos.prisonState, 'ENCARCELADO');
+      assert.equal(logPos.prisonState, 'EN_PATIO');
       assert.equal(logPos.logicalCoordYX, null);
 
-      // Courtyard anchor must differ strictly from Salida and Meta screen positions
-      const courtyardAnchorYX = getCourtyardAnchorYX(player.seatIndex, tok.tokenNumber);
-      const courtyardScreen = getCourtyardVisualPoint(player.seatIndex, tok.tokenNumber);
+      // Patio anchor must differ strictly from Salida and Meta screen positions
+      const patioAnchorYX = getPatioAnchorYX(player.seatIndex, tok.tokenNumber);
+      const patioScreen = getPatioVisualPoint(player.seatIndex, tok.tokenNumber);
       const tokVis = getTokenVisualPosition(player.seatIndex, tok.tokenNumber, -1);
-      assert.deepEqual(tokVis, courtyardScreen);
+      assert.deepEqual(tokVis, patioScreen);
       assert.ok(
-        Math.hypot(courtyardScreen.x - salida.screenCenter.x, courtyardScreen.y - salida.screenCenter.y) > 40,
+        Math.hypot(patioScreen.x - salida.screenCenter.x, patioScreen.y - salida.screenCenter.y) > 40,
         `Ancla de patio debe separarse de Salida para ${player.color}`
       );
-      const casa7Screen = logicalToScreen(meta.casa7CoordYX.y, meta.casa7CoordYX.x);
+      const casa7Screen = logicalToScreen(meta.meta7CoordYX.y, meta.meta7CoordYX.x);
       assert.ok(
-        Math.hypot(courtyardScreen.x - casa7Screen.x, courtyardScreen.y - casa7Screen.y) > 15,
+        Math.hypot(patioScreen.x - casa7Screen.x, patioScreen.y - casa7Screen.y) > 15,
         `Ancla de patio debe separarse de Meta para ${player.color}`
       );
 
-      // Verify courtyard anchors stay strictly inside walkable central octagonal courtyard (excluding tower & stairs)
-      assert.equal(isInsideCourtyardWalkable(courtyardAnchorYX.y, courtyardAnchorYX.x), true);
-      const underlyingCell = ROWS[Math.floor(courtyardAnchorYX.y)][Math.floor(courtyardAnchorYX.x)];
+      // Verify patio anchors stay strictly inside walkable central octagonal patio (excluding tower & stairs)
+      assert.equal(isInsidePatioWalkable(patioAnchorYX.y, patioAnchorYX.x), true);
+      const underlyingCell = ROWS[Math.floor(patioAnchorYX.y)][Math.floor(patioAnchorYX.x)];
       assert.equal(
         underlyingCell.kind,
-        'COURTYARD',
-        `Celda subyacente del patio debe ser COURTYARD, no ${underlyingCell.kind}`
+        'PATIO',
+        `Celda subyacente del patio debe ser PATIO, no ${underlyingCell.kind}`
       );
 
-      // Verify escape path passes from courtyard position -> octagon exit gate -> Salida tile center
+      // Verify escape path passes from patio position -> octagon exit gate -> Salida tile center
       const escapePts = getEscapePathGeomYX(player.seatIndex, tok.tokenNumber, 0);
-      assert.deepEqual(escapePts[0], courtyardAnchorYX);
-      assert.deepEqual(escapePts[1], seat.courtyardExitGateYX);
+      assert.deepEqual(escapePts[0], patioAnchorYX);
+      assert.deepEqual(escapePts[1], seat.patioExitGateYX);
       assert.deepEqual(escapePts[escapePts.length - 1], {
         y: salida.coordYX.y + 0.5,
         x: salida.coordYX.x + 0.5,
@@ -668,11 +672,11 @@ test('Audit 7-11. Inicio directo sin iniciativa: orden fijo AZUL->ROJO->AMARILLO
     assert.deepEqual(actualSequence, expectedSequence);
   }
 
-  // Verify 16 tokens remain ENCARCELADO at match start without preliminary dice or cinematic mutation
+  // Verify 16 tokens remain EN_PATIO at match start without preliminary dice or cinematic mutation
   const initial = createInitialGameState(make4PlayerSetup());
   for (const p of initial.players) {
     for (const t of p.tokens) {
-      assert.equal(t.prisonState, 'ENCARCELADO');
+      assert.equal(t.prisonState, 'EN_PATIO');
       assert.equal(t.logicalCoordYX, null);
     }
   }
@@ -715,13 +719,13 @@ test('Audit 12-13. Máquina de 8 estados y eliminación definitiva de jaulas y r
     assert.equal(geom.jailBarSpansYX, undefined);
     assert.equal(geom.celdaBoundsYX, undefined);
     assert.equal(geom.jailGateAccessYX, undefined);
-    assert.equal(SEAT_GEOMETRIES[seatIdx].courtyardAnchorsYX.length, 4);
+    assert.equal(SEAT_GEOMETRIES[seatIdx].patioAnchorsYX.length, 4);
   }
 });
 
-// Audit 13b: Courtyard living ambience (walk/stand/converse/rest) strictly non-overlapping & GameState-isolated
+// Audit 13b: Patio living ambience (walk/stand/converse/rest) strictly non-overlapping & GameState-isolated
 test('Audit 13b. Convivencia ambiental del patio central (16 reos): sin superposición, sin invadir torre y sin mutar GameState', () => {
-  const posesSeen = new Set<CourtyardPose>();
+  const posesSeen = new Set<PatioPose>();
   const initial = createInitialGameState(make4PlayerSetup());
   const snapshotBefore = JSON.stringify(initial.players);
 
@@ -731,10 +735,10 @@ test('Audit 13b. Convivencia ambiental del patio central (16 reos): sin superpos
     const pts: Array<{ y: number; x: number; id: string }> = [];
     for (const seatIdx of [0, 1, 2, 3] as const) {
       for (let tokNum = 0; tokNum < 4; tokNum++) {
-        const pose = getCourtyardPrisonerPose(seatIdx, tokNum, t);
+        const pose = getPatioPrisonerPose(seatIdx, tokNum, t);
         posesSeen.add(pose.pose);
         assert.equal(
-          isInsideCourtyardWalkable(pose.geomYX.y, pose.geomYX.x),
+          isInsidePatioWalkable(pose.geomYX.y, pose.geomYX.x),
           true,
           `Reo (${seatIdx},${tokNum}) en t=${t} salió de zona segura del patio: (${pose.geomYX.y}, ${pose.geomYX.x})`
         );
@@ -760,8 +764,8 @@ test('Audit 13b. Convivencia ambiental del patio central (16 reos): sin superpos
   assert.equal(JSON.stringify(initial.players), snapshotBefore);
 });
 
-// Audit 13c: Escape releases ONLY the selected inmate while the remaining 15 stay in the courtyard
-test('Audit 13c. Liberación saca únicamente al reo autorizado del patio hacia su Salida y deja a los otros 15 ENCARCELADO', () => {
+// Audit 13c: Escape releases ONLY the selected inmate while the remaining 15 stay in the patio
+test('Audit 13c. Liberación saca únicamente al reo autorizado del patio hacia su Salida y deja a los otros 15 EN_PATIO', () => {
   const st = makeReadyState();
   const rolled = resolveDiceRoll(st, [6, 3]);
   const move = rolled.nextState.legalMoves[0];
@@ -771,14 +775,14 @@ test('Audit 13c. Liberación saca únicamente al reo autorizado del patio hacia 
   assert.equal(res.movedToken.toSteps, 3);
   const stillEncarcelado = res.nextState.players
     .flatMap((p) => p.tokens)
-    .filter((t) => !t.isPolice && t.prisonState === 'ENCARCELADO');
+    .filter((t) => !t.isPolice && t.prisonState === 'EN_PATIO');
   assert.equal(stillEncarcelado.length, 15);
   const released = res.nextState.players[0].tokens.find((t) => t.id === move.tokenId)!;
   assert.equal(released.prisonState, 'EN_CIRCUITO');
   assert.deepEqual(released.logicalCoordYX, getCoordYXForTrackIndex(9)); // casilla 3 azul (10,1)
 });
 
-// Audit 13d: 2.5D coordinate overlay ON/OFF, hitTest on courtyard prisoners & hop animation
+// Audit 13d: 2.5D coordinate overlay ON/OFF, hitTest on patio prisoners & hop animation
 test('Audit 13d. Superposición de coordenadas 2.5D ON/OFF, hitTest en patio y animación de fuga', () => {
   const renderer = new LecumberriCanvasRenderer();
   const st = makeReadyState();
@@ -796,8 +800,8 @@ test('Audit 13d. Superposición de coordenadas 2.5D ON/OFF, hitTest en patio y a
     }
   }
 
-  // Click on courtyard prisoner 0 at t=0 selects p0_t0
-  const pose0 = getCourtyardPrisonerPose(0, 0, 0);
+  // Click on patio prisoner 0 at t=0 selects p0_t0
+  const pose0 = getPatioPrisonerPose(0, 0, 0);
   const spt0 = geometricToScreen(pose0.geomYX.y, pose0.geomYX.x);
   const hitYardToken = renderer.hitTest(
     spt0.x / INTERFACE_W,
@@ -822,8 +826,8 @@ test('Audit 13d. Superposición de coordenadas 2.5D ON/OFF, hitTest en patio y a
     color: 'blue',
     fromSteps: -1,
     toSteps: 3,
-    fromAltLane: null,
-    toAltLane: null,
+    fromCasaSegura: null,
+    toCasaSegura: null,
     isEscape: true,
     onComplete: () => undefined,
   });
@@ -943,8 +947,8 @@ test('Audit 15. Policías Corruptos: casillas 3 reales (Azul/Rojo/Amarillo/Verde
           fromSteps: POLICE_HOME_STEPS,
           toSteps: POLICE_HOME_STEPS + 3,
           toTrackIndex: (expected.trackIndex + 3) % 60,
-          toAltLane: null,
-          toCasaSlot: null,
+          toCasaSegura: null,
+          toMetaSlot: null,
           toCoordYX: getCoordYXForTrackIndex((expected.trackIndex + 3) % 60),
           willCaptureTokenIds: ['dummy_victim'],
           willReachMeta: false,
@@ -1026,7 +1030,7 @@ test('Audit 15. Policías Corruptos: casillas 3 reales (Azul/Rojo/Amarillo/Verde
     assert.equal(capRes.capturedTokens.length, 1);
     assert.equal(capRes.movedToken.toSteps, (victimTrack - SEAT_GEOMETRIES[attacker.seatIndex].salidaIndex + 60) % 60);
     assert.equal(capRes.movedToken.returnedToColored3, true);
-    assert.equal(capRes.nextState.players[victimIdx].tokens[0].prisonState, 'ENCARCELADO');
+    assert.equal(capRes.nextState.players[victimIdx].tokens[0].prisonState, 'EN_PATIO');
     assert.equal(capRes.nextState.players[victimIdx].tokens[0].logicalCoordYX, null);
     // ZERO +10 bonus and remaining die [1] preserved!
     assert.deepEqual(capRes.nextState.pendingBonusSteps, []);
@@ -1220,14 +1224,15 @@ test('Audit 15. Policías Corruptos: casillas 3 reales (Azul/Rojo/Amarillo/Verde
   winState.players[0].tokens.forEach((t) => {
     if (!t.isPolice) {
       t.location = 'META';
-      t.prisonState = 'LIBRE';
+      t.prisonState = 'EN_META';
       t.stepsWalked = META_STEP;
+      t.metaSlot = 6;
     }
   });
-  winState.players[0].tokens[0].location = 'CASA';
+  winState.players[0].tokens[0].location = 'META';
   winState.players[0].tokens[0].prisonState = 'EN_META';
   winState.players[0].tokens[0].stepsWalked = 60;
-  winState.players[0].tokens[0].casaSlot = 5;
+  winState.players[0].tokens[0].metaSlot = 5;
   const winRoll = resolveDiceRoll(winState, [1, 2]);
   const winMove = winRoll.nextState.legalMoves.find((m) => m.willReachMeta)!;
   const winRes = applyMoveOption(winRoll.nextState, winMove);
@@ -1236,13 +1241,13 @@ test('Audit 15. Policías Corruptos: casillas 3 reales (Azul/Rojo/Amarillo/Verde
 });
 
 // Mapeo de Daniel 2026-12-17: elección A/B, propia zona prohibida, desplazamiento, casa
-test('16. Mapeo Daniel: en cada 14 se elige segura o recta; nunca propia zona; 2-6 desplazadas; casa de a uno', () => {
+test('16. Mapeo Daniel: en cada 14 se elige Ruta Segura o Recta; nunca propia casa; 2-6 desplazadas; meta de a uno', () => {
   // Centros desplazados exactos (ejemplo zona roja y verde)
-  assert.deepEqual(ALT_SAFE_LANES.bottom.centersYX[1], { y: 13.5, x: 6 });
-  assert.deepEqual(ALT_SAFE_LANES.bottom.centersYX[5], { y: 13.5, x: 10 });
-  assert.deepEqual(ALT_SAFE_LANES.top.centersYX[1], { y: 2.5, x: 10 });
-  assert.deepEqual(ALT_SAFE_LANES.left.centersYX[1], { y: 6, x: 2.5 });
-  assert.deepEqual(ALT_SAFE_LANES.right.centersYX[1], { y: 10, x: 13.5 });
+  assert.deepEqual(CASAS_SEGURAS.bottom.centersYX[1], { y: 13.5, x: 6 });
+  assert.deepEqual(CASAS_SEGURAS.bottom.centersYX[5], { y: 13.5, x: 10 });
+  assert.deepEqual(CASAS_SEGURAS.top.centersYX[1], { y: 2.5, x: 10 });
+  assert.deepEqual(CASAS_SEGURAS.left.centersYX[1], { y: 6, x: 2.5 });
+  assert.deepEqual(CASAS_SEGURAS.right.centersYX[1], { y: 10, x: 13.5 });
   // Azul paso12 (track18), dados 2+3: recta a track21 y segura entrando a zona roja
   const st = makeReadyState();
   st.players[0].tokens[0].prisonState = 'EN_CIRCUITO';
@@ -1250,10 +1255,10 @@ test('16. Mapeo Daniel: en cada 14 se elige segura o recta; nunca propia zona; 2
   st.players[0].tokens[0].stepsWalked = 12;
   st.players[0].tokens[0].trackIndex = 18;
   const r = resolveDiceRoll(st, [2, 3]);
-  assert.ok(r.nextState.legalMoves.some((m) => m.kind === 'ENTER_ALT_LANE' && m.toAltLane?.side === 'bottom'),
-    'debe poder elegir ruta A segura');
-  assert.ok(r.nextState.legalMoves.some((m) => m.kind === 'ADVANCE' && m.toTrackIndex === 21),
-    'debe poder elegir ruta B recta');
+  assert.ok(r.nextState.legalMoves.some((m) => m.routeChoice === 'SEGURA' && m.toCasaSegura?.side === 'bottom'),
+    'debe poder elegir Ruta Segura');
+  assert.ok(r.nextState.legalMoves.some((m) => m.routeChoice === 'RECTA' && m.toTrackIndex === 21),
+    'debe poder elegir Ruta Recta');
   // Azul cerca de su 9: jamás entra a su propia zona segura (left)
   const st2 = makeReadyState();
   st2.players[0].tokens[0].prisonState = 'EN_CIRCUITO';
@@ -1261,33 +1266,206 @@ test('16. Mapeo Daniel: en cada 14 se elige segura o recta; nunca propia zona; 2
   st2.players[0].tokens[0].stepsWalked = 50;
   st2.players[0].tokens[0].trackIndex = 56;
   const r2 = resolveDiceRoll(st2, [4, 6]);
-  assert.ok(!r2.nextState.legalMoves.some((m) => m.toAltLane?.side === 'left'));
+  assert.ok(!r2.nextState.legalMoves.some((m) => m.toCasaSegura?.side === 'left'));
   assert.ok(r2.nextState.legalMoves.some((m) => m.toSteps === 54 && m.toTrackIndex === 0),
     'con 4 llega a su 9 azul');
-  // Casa: un solo reo por casilla y no se brinca al de adelante
+  // Meta zigzag: un solo reo por casilla y no se brinca al de adelante
   const st3 = makeReadyState();
   st3.players[0].tokens[0].prisonState = 'EN_META';
-  st3.players[0].tokens[0].location = 'CASA';
+  st3.players[0].tokens[0].location = 'META';
   st3.players[0].tokens[0].stepsWalked = 57;
-  st3.players[0].tokens[0].casaSlot = 2;
+  st3.players[0].tokens[0].metaSlot = 2;
   st3.players[0].tokens[1].prisonState = 'EN_META';
-  st3.players[0].tokens[1].location = 'CASA';
+  st3.players[0].tokens[1].location = 'META';
   st3.players[0].tokens[1].stepsWalked = 58;
-  st3.players[0].tokens[1].casaSlot = 3;
+  st3.players[0].tokens[1].metaSlot = 3;
   const r3 = resolveDiceRoll(st3, [1, 2]);
   assert.ok(!r3.nextState.legalMoves.some((m) => m.tokenId === st3.players[0].tokens[0].id),
     'el de atrás no puede caer ni brincar la casilla ocupada');
   assert.ok(r3.nextState.legalMoves.some((m) => m.tokenId === st3.players[0].tokens[1].id));
 });
 
+// ============================================================================
+// Reglamento canónico compartido 2026-12-31: 8 pruebas mínimas
+// ============================================================================
+function placeBlue(state: GameState, tokenIdx: number, steps: number) {
+  const tok = state.players[0].tokens[tokenIdx];
+  tok.prisonState = steps > MAX_TRACK_STEPS ? 'EN_META' : 'EN_CIRCUITO';
+  tok.location = steps > MAX_TRACK_STEPS ? 'META' : 'TRACK';
+  tok.stepsWalked = steps;
+  tok.trackIndex = steps <= MAX_TRACK_STEPS ? (6 + steps) % 60 : null;
+  tok.metaSlot = steps > MAX_TRACK_STEPS ? steps - 55 : null;
+  tok.casaSegura = null;
+  return tok;
+}
+
+test('Canónica 1. Perímetro 60 y X/3/6/9 de los cuatro colores', () => {
+  assert.equal(TRACK_GRID_COORDS.length, 60);
+  const canon = (c: { y: number; x: number }) => [c.y + 1, c.x + 1];
+  const expected: Record<string, { x: number[]; tres: number[]; seis: number[]; nueve: number[] }> = {
+    blue: { x: [7, 1], tres: [10, 1], seis: [13, 1], nueve: [1, 1] },
+    red: { x: [16, 7], tres: [16, 10], seis: [16, 13], nueve: [16, 1] },
+    yellow: { x: [10, 16], tres: [7, 16], seis: [4, 16], nueve: [16, 16] },
+    green: { x: [1, 10], tres: [1, 7], seis: [1, 4], nueve: [1, 16] },
+  };
+  for (const seat of Object.values(SEAT_GEOMETRIES)) {
+    const e = expected[seat.color];
+    assert.deepEqual(canon(TRACK_GRID_COORDS[seat.salidaIndex]), e.x);
+    assert.deepEqual(canon(TRACK_GRID_COORDS[seat.colored3Index]), e.tres);
+    assert.deepEqual(canon(TRACK_GRID_COORDS[seat.double6Index]), e.seis);
+    assert.deepEqual(canon(TRACK_GRID_COORDS[seat.metaEntryIndex]), e.nueve);
+  }
+});
+
+test('Canónica 2. Liberación suma 6, 6+3 y par de 6', () => {
+  const base = makeReadyState();
+  assert.ok(resolveDiceRoll(base, [2, 4]).nextState.legalMoves.every((m) => m.toSteps === 0));
+  assert.ok(resolveDiceRoll(base, [6, 3]).nextState.legalMoves.every((m) => m.toSteps === 3));
+  const pair = resolveDiceRoll(base, [6, 6]).nextState.legalMoves;
+  assert.ok(pair.some((m) => m.toSteps === 0 && m.partnerTokenId));
+  assert.ok(pair.some((m) => m.toSteps === 6 && !m.partnerTokenId));
+});
+
+test('Canónica 3. Coordenadas exactas de casas seguras y meta zigzag', () => {
+  const casaCanon: Record<string, number[][]> = {
+    left: [[6,2],[6.5,3],[7.5,3],[8.5,3],[9.5,3],[10.5,3],[11,2]],
+    bottom: [[15,6],[14,6.5],[14,7.5],[14,8.5],[14,9.5],[14,10.5],[15,11]],
+    right: [[11,15],[10.5,14],[9.5,14],[8.5,14],[7.5,14],[6.5,14],[6,15]],
+    top: [[2,11],[3,10.5],[3,9.5],[3,8.5],[3,7.5],[3,6.5],[2,6]],
+  };
+  for (const [side, coords] of Object.entries(casaCanon)) {
+    const spec = CASAS_SEGURAS[side as keyof typeof CASAS_SEGURAS];
+    assert.deepEqual(spec.centersYX.map((c) => [c.y + 0.5, c.x + 0.5]), coords);
+  }
+  const metaCanon: Record<string, number[][]> = {
+    blue: [[2,2],[2,3],[3,2],[3,3],[3,4],[4,3],[4,4]],
+    red: [[15,2],[14,2],[15,3],[14,3],[13,3],[14,4],[13,4]],
+    yellow: [[15,15],[15,14],[14,15],[14,14],[14,13],[13,14],[13,13]],
+    green: [[2,15],[3,15],[2,14],[3,14],[4,14],[3,13],[4,13]],
+  };
+  for (const seat of Object.values(SEAT_GEOMETRIES)) {
+    assert.deepEqual(seat.metaCoords.map((c) => [c.y + 1, c.x + 1]), metaCanon[seat.color]);
+  }
+});
+
+test('Canónica 4. Elección recta/segura en las tres 14 ajenas; propia excluida', () => {
+  // Azul: divergencias ajenas en pasos 14 (roja), 29 (amarilla), 44 (verde)
+  for (const bifStep of [14, 29, 44]) {
+    const st = makeReadyState();
+    placeBlue(st, 0, bifStep - 2);
+    const moves = resolveDiceRoll(st, [2, 3]).nextState.legalMoves.filter(
+      (m) => m.tokenId === st.players[0].tokens[0].id && m.steps === 5
+    );
+    assert.ok(moves.some((m) => m.routeChoice === 'RECTA'), `recta en 14 paso ${bifStep}`);
+    assert.ok(moves.some((m) => m.routeChoice === 'SEGURA'), `segura en 14 paso ${bifStep}`);
+  }
+  const st = makeReadyState();
+  placeBlue(st, 0, 50);
+  const moves = resolveDiceRoll(st, [4, 6]).nextState.legalMoves;
+  assert.ok(!moves.some((m) => m.toCasaSegura?.side === 'left'), 'nunca su propia casa azul');
+});
+
+test('Canónica 5. Atravesar casa completa y converger en la 4 en un tiro; bono +10 diverge', () => {
+  const st = makeReadyState();
+  placeBlue(st, 0, 12); // 2 antes de la 14 roja (paso 14)
+  const moves = resolveDiceRoll(st, [6, 4]).nextState.legalMoves.filter(
+    (m) => m.tokenId === st.players[0].tokens[0].id && m.steps === 10
+  );
+  const segura = moves.find((m) => m.routeChoice === 'SEGURA');
+  assert.ok(segura, 'segura atravesando toda la casa');
+  assert.equal(segura!.toSteps, 19); // convergencia 4 roja (16,11)
+  assert.deepEqual([segura!.toCoordYX.y + 1, segura!.toCoordYX.x + 1], [16, 11]);
+  assert.ok(moves.some((m) => m.routeChoice === 'RECTA' && m.toSteps === 22));
+  // Pasando de la 4
+  const st2 = makeReadyState();
+  placeBlue(st2, 0, 12);
+  const moves2 = resolveDiceRoll(st2, [6, 5]).nextState.legalMoves.filter(
+    (m) => m.tokenId === st2.players[0].tokens[0].id && m.steps === 11
+  );
+  assert.ok(moves2.some((m) => m.routeChoice === 'SEGURA' && m.toSteps === 20));
+  // Bono +10 presente: también elige ruta
+  const st3 = makeReadyState();
+  placeBlue(st3, 0, 12);
+  st3.pendingBonusSteps = [10];
+  st3.phase = 'ANIMANDO_MOVIMIENTO';
+  const bonus = advanceAfterAnimation(st3).legalMoves.filter(
+    (m) => m.tokenId === st3.players[0].tokens[0].id
+  );
+  assert.ok(bonus.some((m) => m.kind === 'CAPTURE_BONUS_10' && m.routeChoice === 'SEGURA' && m.toSteps === 19));
+  assert.ok(bonus.some((m) => m.kind === 'CAPTURE_BONUS_10' && m.routeChoice === 'RECTA' && m.toSteps === 22));
+});
+
+test('Canónica 6. Conteo 61 recta y 70 por tres seguras, sin paso extra', () => {
+  assert.equal(META_STEP, 61);
+  assert.equal(META_STEP + 3 * 3, 70);
+  // Segmento: desde la 14, recta a la convergencia cuesta 5 y segura 8 (+3)
+  const st = makeReadyState();
+  placeBlue(st, 0, 14);
+  const recta = resolveDiceRoll(st, [5, 2]).nextState.legalMoves.find(
+    (m) => m.routeChoice === 'RECTA' && m.steps === 5
+  );
+  assert.equal(recta?.toSteps, 19);
+  const st2 = makeReadyState();
+  placeBlue(st2, 0, 14);
+  const segura = resolveDiceRoll(st2, [6, 2]).nextState.legalMoves.find(
+    (m) => m.routeChoice === 'SEGURA' && m.steps === 8
+  );
+  assert.equal(segura?.toSteps, 19);
+});
+
+test('Canónica 7. Patio lógico de 76 y captura de regreso al patio', () => {
+  const total = PATIO_ROWS_1_BASED.reduce((acc, [, a, b]) => acc + (b - a + 1), 0);
+  assert.equal(total, 76);
+  assert.equal(BOARD_CELL_TABLE.filter((c) => c.kind === 'PATIO').length, 76);
+  for (const [fila, a, b] of PATIO_ROWS_1_BASED) {
+    for (let col = a; col <= b; col++) assert.equal(ROWS[fila - 1][col - 1].kind, 'PATIO');
+  }
+  const st = makeReadyState();
+  const redIdx = st.players.findIndex((p) => p.color === 'red');
+  placeBlue(st, 0, 1);
+  const victim = st.players[redIdx].tokens[0];
+  victim.prisonState = 'EN_CIRCUITO';
+  victim.location = 'TRACK';
+  victim.stepsWalked = (10 - 21 + 60) % 60;
+  victim.trackIndex = 10;
+  const rolled = resolveDiceRoll(st, [3, 2]);
+  const applied = applyMoveOption(rolled.nextState, rolled.nextState.legalMoves[0]);
+  assert.equal(applied.nextState.players[redIdx].tokens[0].location, 'PATIO');
+  assert.equal(applied.nextState.players[redIdx].tokens[0].prisonState, 'EN_PATIO');
+});
+
+test('Canónica 8. Sin meta morada ni coordenada extra en motor, UI, textos ni escala', () => {
+  assert.equal(META_STEP, 61);
+  for (const [y, x] of [[5,5],[5,10],[10,10],[10,5]] as const) {
+    assert.notEqual(ROWS[y][x].kind, 'META_ZIGZAG');
+    assert.equal(ROWS[y][x].label, '');
+  }
+  const recorrido = readFileSync(new URL('../../RECORRIDO-COORDENADAS-POLEANA.md', import.meta.url), 'utf8');
+  assert.ok(!/71 pasos|62 pasos|META (azul|rojo|amarillo|verde)/.test(recorrido));
+  assert.ok(recorrido.includes('61') && recorrido.includes('70'));
+  const modal = readFileSync(new URL('../components/RulesModal.tsx', import.meta.url), 'utf8');
+  assert.ok(!/brincas a la meta|de la celda/.test(modal));
+  // Escala visual 1-16 centrada: el overlay dibuja 1 y 16, nunca 0 como eje
+  const texts: string[] = [];
+  const stub = makeCanvasStub() as unknown as Record<string, unknown>;
+  stub.fillText = (t: string) => { texts.push(String(t)); };
+  const renderer = new LecumberriCanvasRenderer();
+  renderer.render(stub as unknown as CanvasRenderingContext2D, INTERFACE_W, INTERFACE_H, makeReadyState(), {
+    showCoordinates: true,
+  });
+  assert.ok(texts.includes('1') && texts.includes('16'));
+  assert.ok(!texts.includes('0'));
+});
+
+
 for (const seat of [0,1,2,3] as const) {
-  const casa = new Set(SEAT_GEOMETRIES[seat].casaCoords.map(c => `${c.y},${c.x}`));
+  const meta = new Set(SEAT_GEOMETRIES[seat].metaCoords.map(c => `${c.y},${c.x}`));
   for (const toSteps of [0,3,6]) {
     for (const pt of getEscapePathGeomYX(seat, 0, toSteps)) {
-      assert.ok(!casa.has(`${Math.floor(pt.y)},${Math.floor(pt.x)}`), `fuga asiento ${seat} pasa por casa`);
+      assert.ok(!meta.has(`${Math.floor(pt.y)},${Math.floor(pt.x)}`), `fuga asiento ${seat} pasa por meta zigzag`);
     }
   }
 }
-console.log('PASS: 17. La fuga sale directo a la X, nunca por las casillas de casa/meta');
+console.log('PASS: 17. La fuga sale directo a la X, nunca por meta zigzag ni casa segura');
 passed++;
 console.log(`\nALL ${passed} POLEANA AUDIT TESTS PASSED!`);

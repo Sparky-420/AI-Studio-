@@ -1,4 +1,4 @@
-import type { AltLaneSide, GeometricPointYX, GridCoordYX, PlayerColor, TokenState } from './types';
+import type { CasaSeguraSide, GeometricPointYX, GridCoordYX, PlayerColor, TokenState } from './types';
 
 export interface ScreenPoint {
   readonly x: number;
@@ -15,13 +15,36 @@ export const INTERFACE_H = 756;
 export const BOARD_SIZE = 1000;
 export const GRID_COUNT = 16; // 16x16 logical matrix (Y=0..15 rows top->bottom, X=0..15 cols left->right)
 
-// COORDENADAS-Y-RUTA-POLEANA.md (autoritativo, Daniel 2026-12-17):
-// stepsWalked = progreso perimetral desde la X propia (paso 0). La zona segura
-// consume 3 dados extra vs la recta pero el progreso perimetral al converger
-// es el mismo (divergencia 14 -> convergencia 4 = 5 de progreso).
-// 0..54 perímetro (54 = 9 propio), 55..61 casa 1..7, 62 = meta (brinco desde el 7).
+// Reglamento canónico compartido (2026-12-31), coordenadas (fila,columna) 1-16
+// con el número en el centro de la casilla; internamente la matriz es 0-based.
+// stepsWalked = progreso desde la X propia (paso 0). La casa/zona segura consume
+// 3 dados extra vs la recta, pero el progreso al converger es el mismo
+// (divergencia 14 -> convergencia 4 = 5 de progreso).
+// 0..54 perímetro (54 = 9 propio), 55..61 META zigzag 1..7. El 61 es la llegada:
+// no hay coordenada extra ni brinco desde el 7. Recta X->zigzag7 = 61 movimientos;
+// por las tres casas seguras ajenas = 70.
 export const MAX_TRACK_STEPS = 54;
-export const META_STEP = 62;
+export const META_STEP = 61;
+
+// Patio canónico de 76 casillas (fila 1-based -> columnas 1-based inclusive).
+export const PATIO_ROWS_1_BASED: ReadonlyArray<readonly [number, number, number]> = [
+  [4, 7, 10],
+  [5, 6, 11],
+  [6, 5, 12],
+  [7, 4, 13],
+  [8, 4, 13],
+  [9, 4, 13],
+  [10, 4, 13],
+  [11, 5, 12],
+  [12, 6, 11],
+  [13, 7, 10],
+];
+
+export function isPatioCell(y0: number, x0: number): boolean {
+  return PATIO_ROWS_1_BASED.some(
+    ([fila, colStart, colEnd]) => y0 + 1 === fila && x0 + 1 >= colStart && x0 + 1 <= colEnd
+  );
+}
 
 /**
  * Exact 4 outer corners of the 16x16 grid inside the 1344x756 Lecumberri interface.
@@ -179,9 +202,10 @@ export function screenToLogical(sx: number, sy: number): GridCoordYX {
 
 export type MatrixCellKind =
   | 'PERIMETER'
-  | 'BASE_CELL'
-  | 'ALT_SAFE_LANE'
-  | 'COURTYARD';
+  | 'META_ZIGZAG'
+  | 'CASA_SEGURA'
+  | 'PATIO'
+  | 'CARCEL'; // resto de la interfaz: cárcel = toda la interfaz, no el patio
 
 export interface MatrixCell {
   readonly id: string;
@@ -195,7 +219,7 @@ export interface MatrixCell {
   readonly route: string;
   readonly isSafe: boolean;
   readonly trackIndex: number | null;
-  readonly altLane: { side: AltLaneSide; slot: number } | null;
+  readonly casaSegura: { side: CasaSeguraSide; slot: number } | null;
 }
 
 // Counter-clockwise (antihorario) 60 outer perimeter coordinates in strict [y, x] order.
@@ -234,8 +258,8 @@ const PERIMETER_LABELS_BY_OFFSET = [
 
 const QUADRANT_COLORS: PlayerColor[] = ['blue', 'red', 'yellow', 'green'];
 
-// Colored 7-square corner bases (1..7) directly read from POLEANA_COORDENADAS_MARCADAS
-const BASE_CELL_DEFS: Array<{ y: number; x: number; color: PlayerColor; label: string }> = [
+// META: zigzag 1..7 de cada esquina (coordenadas internas 0-based = canónicas -1)
+const META_ZIGZAG_DEFS: Array<{ y: number; x: number; color: PlayerColor; label: string }> = [
   // Azul (Top-Left)
   { y: 1, x: 1, color: 'blue', label: '1' },
   { y: 1, x: 2, color: 'blue', label: '2' },
@@ -270,17 +294,17 @@ const BASE_CELL_DEFS: Array<{ y: number; x: number; color: PlayerColor; label: s
   { y: 12, x: 3, color: 'red', label: '7' },
 ];
 
-// 4 Inner Safe Bridges ("Ruta Superior Segura", numbered 1..7)
-// Each bridges bifurcation trackIndex (14) -> convergence trackIndex (4) bypassing X..3
-export interface AltSafeLaneSpec {
-  readonly side: AltLaneSide;
+// CASA / ZONA SEGURA 1..7 de cada color (desplazadas; centros 2..6 en .5).
+// Divergencia en la 14, convergencia en la 4 perimetral.
+export interface CasaSeguraSpec {
+  readonly side: CasaSeguraSide;
   readonly bifurcationTrackIdx: number; // Cell labeled '14' before X
   readonly convergenceTrackIdx: number; // Cell labeled '4' after 3
   readonly coordsYX: readonly GridCoordYX[]; // 7 safe cells labeled '1'..'7' (celda lógica cercana)
   readonly centersYX: readonly GeometricPointYX[]; // centros continuos 0..16; 2..6 desplazadas media casilla
 }
 
-export const ALT_SAFE_LANES: Record<AltLaneSide, AltSafeLaneSpec> = {
+export const CASAS_SEGURAS: Record<CasaSeguraSide, CasaSeguraSpec> = {
   left: {
     side: 'left',
     bifurcationTrackIdx: 5, // (5, 0) '14'
@@ -343,14 +367,14 @@ export const ALT_SAFE_LANES: Record<AltLaneSide, AltSafeLaneSpec> = {
   },
 };
 
-export const BIFURCATION_BY_TRACK: Record<number, AltLaneSide> = {
+export const BIFURCATION_BY_TRACK: Record<number, CasaSeguraSide> = {
   5: 'left',
   20: 'bottom',
   35: 'right',
   50: 'top',
 };
 
-// Sin corredor de Cantón ni pasos morados: eso es patio (COORDENADAS-Y-RUTA-POLEANA.md §8).
+// Sin corredor de Cantón ni pasos morados: las moradas (6,6),(6,11),(11,11),(11,6) no son nada.
 
 function buildBoardMatrix(): MatrixCell[][] {
   const matrix: MatrixCell[][] = Array.from({ length: GRID_COUNT }, (_, y) =>
@@ -362,13 +386,27 @@ function buildBoardMatrix(): MatrixCell[][] {
       centerX: x + 0.5,
       color: null,
       label: '',
-      kind: 'COURTYARD' as MatrixCellKind,
-      route: 'COURTYARD',
+      kind: 'CARCEL' as MatrixCellKind,
+      route: 'CARCEL',
       isSafe: false,
       trackIndex: null,
-      altLane: null,
+      casaSegura: null,
     }))
   );
+
+  // 0. Patio lógico exacto de 76 casillas dentro del enrejado.
+  for (const [fila, colStart, colEnd] of PATIO_ROWS_1_BASED) {
+    for (let col = colStart; col <= colEnd; col++) {
+      const y = fila - 1;
+      const x = col - 1;
+      matrix[y][x] = {
+        ...matrix[y][x],
+        id: `PATIO_${fila}_${col}`,
+        kind: 'PATIO',
+        route: 'PATIO',
+      };
+    }
+  }
 
   // 1. Populate 60 outer perimeter cells in CCW order
   PERIMETER_COORDS_YX.forEach(([y, x], idx) => {
@@ -389,44 +427,44 @@ function buildBoardMatrix(): MatrixCell[][] {
       route: 'EXTERIOR',
       isSafe: isColoredMarker, // Colored 9, X, 3 tiles are marked special/safe on the outer ring
       trackIndex: idx,
-      altLane: null,
+      casaSegura: null,
     };
   });
 
-  // 2. Populate 28 colored corner base cells (1..7)
-  for (const b of BASE_CELL_DEFS) {
+  // 2. Meta zigzag: 28 casillas de esquina (1..7 por color)
+  for (const b of META_ZIGZAG_DEFS) {
     matrix[b.y][b.x] = {
-      id: `BASE_${b.color.toUpperCase()}_${b.label}`,
+      id: `META_${b.color.toUpperCase()}_${b.label}`,
       y: b.y,
       x: b.x,
       centerY: b.y + 0.5,
       centerX: b.x + 0.5,
       color: b.color,
       label: b.label,
-      kind: 'BASE_CELL',
-      route: `CELDA_${b.color.toUpperCase()}`,
+      kind: 'META_ZIGZAG',
+      route: `META_${b.color.toUpperCase()}`,
       isSafe: true,
       trackIndex: null,
-      altLane: null,
+      casaSegura: null,
     };
   }
 
-  // 3. Populate 28 inner safe bridge cells (ALT_SAFE_LANE 1..7)
-  (Object.values(ALT_SAFE_LANES) as AltSafeLaneSpec[]).forEach((lane) => {
+  // 3. Casas/zonas seguras: 28 casillas desplazadas (1..7 por color)
+  (Object.values(CASAS_SEGURAS) as CasaSeguraSpec[]).forEach((lane) => {
     lane.coordsYX.forEach((coord, slot) => {
       matrix[coord.y][coord.x] = {
-        id: `ALT_${lane.side.toUpperCase()}_${slot + 1}`,
+        id: `CASA_${lane.side.toUpperCase()}_${slot + 1}`,
         y: coord.y,
         x: coord.x,
         centerY: lane.centersYX[slot].y,
         centerX: lane.centersYX[slot].x,
         color: null,
         label: String(slot + 1),
-        kind: 'ALT_SAFE_LANE',
-        route: `ALT_${lane.side.toUpperCase()}`,
+        kind: 'CASA_SEGURA',
+        route: `CASA_SEGURA_${lane.side.toUpperCase()}`,
         isSafe: true,
         trackIndex: null,
-        altLane: { side: lane.side, slot },
+        casaSegura: { side: lane.side, slot },
       };
     });
   });
@@ -478,16 +516,16 @@ export interface SeatGeometry {
   colored3Index: number; // casilla 3 de color (X+3)
   colored3CoordYX: GridCoordYX; // Logical (Y,X) of the team's colored '3' square
   double6Index: number; // casilla 6, X+6 (6+6 con un solo reo)
-  casaEntryIndex: number; // 9 propio; desde ahí brinca a su casa 1..7
-  altEntryIndex: number; // Track index of the team's own quadrant bifurcation '14'
-  courtyardAnchorsYX: readonly GeometricPointYX[]; // Balanced radial communal positions inside the open central octagonal courtyard (NOT board tiles)
-  courtyardExitGateYX: GeometricPointYX; // Open octagonal fence perimeter exit point toward Salida
-  courtyardEscapeWaypointsYX: readonly GeometricPointYX[]; // Courtyard exit path from central courtyard toward Salida (avoids watchtower)
-  casaCoords: GeometricPointYX[]; // casa 1..7 en celdas lógicas (Y,X); pasos 55..61
+  metaEntryIndex: number; // 9 propio; desde ahí entra a su meta zigzag 1..7
+  altEntryIndex: number; // divergencia 14 de su propio color (nunca entra a su casa)
+  patioAnchorsYX: readonly GeometricPointYX[]; // Balanced radial communal positions inside the open central octagonal patio (NOT board tiles)
+  patioExitGateYX: GeometricPointYX; // Open octagonal fence perimeter exit point toward Salida
+  patioEscapeWaypointsYX: readonly GeometricPointYX[]; // Patio exit path from central patio toward Salida (avoids watchtower)
+  metaCoords: GeometricPointYX[]; // meta zigzag 1..7 en celdas lógicas (Y,X); pasos 55..61
 }
 
 export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
-  // Seat 0: Equipo Azul — salida en su X, casa en su esquina
+  // Seat 0: Equipo Azul — salida en su X, meta zigzag en su esquina
   0: {
     seatIndex: 0,
     color: 'blue',
@@ -497,21 +535,21 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
     colored3Index: 9,
     colored3CoordYX: { y: 9, x: 0 },
     double6Index: 12, // casilla 6 (X+6) para 6+6 con un reo
-    casaEntryIndex: 0, // 9 propio: de ahí brinca a su casa
+    metaEntryIndex: 0, // 9 propio: de ahí entra a su meta zigzag
     altEntryIndex: 5,
-    courtyardAnchorsYX: [
+    patioAnchorsYX: [
       { y: 6.24, x: 6.45 },
       { y: 6.72, x: 5.52 },
       { y: 7.42, x: 6.42 },
       { y: 7.66, x: 5.48 },
     ],
-    courtyardExitGateYX: { y: 6.5, x: 4.88 },
-    courtyardEscapeWaypointsYX: [
+    patioExitGateYX: { y: 6.5, x: 4.88 },
+    patioEscapeWaypointsYX: [
       { y: 6.5, x: 2.5 },
     ],
-    casaCoords: [{y:1,x:1},{y:1,x:2},{y:2,x:1},{y:2,x:2},{y:2,x:3},{y:3,x:2},{y:3,x:3}], // casa 1..7 (celdas lógicas Y,X)
+    metaCoords: [{y:1,x:1},{y:1,x:2},{y:2,x:1},{y:2,x:2},{y:2,x:3},{y:3,x:2},{y:3,x:3}], // meta zigzag 1..7 (celdas lógicas Y,X)
   },
-  // Seat 1: Equipo Verde — salida en su X, casa en su esquina
+  // Seat 1: Equipo Verde — salida en su X, meta zigzag en su esquina
   1: {
     seatIndex: 1,
     color: 'green',
@@ -521,21 +559,21 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
     colored3Index: 54,
     colored3CoordYX: { y: 0, x: 6 },
     double6Index: 57, // casilla 6 (X+6) para 6+6 con un reo
-    casaEntryIndex: 45, // 9 propio: de ahí brinca a su casa
+    metaEntryIndex: 45, // 9 propio: de ahí entra a su meta zigzag
     altEntryIndex: 50,
-    courtyardAnchorsYX: [
+    patioAnchorsYX: [
       { y: 6.24, x: 9.55 },
       { y: 6.72, x: 10.48 },
       { y: 7.42, x: 9.58 },
       { y: 7.66, x: 10.52 },
     ],
-    courtyardExitGateYX: { y: 4.88, x: 9.5 },
-    courtyardEscapeWaypointsYX: [
+    patioExitGateYX: { y: 4.88, x: 9.5 },
+    patioEscapeWaypointsYX: [
       { y: 2.5, x: 9.5 },
     ],
-    casaCoords: [{y:1,x:14},{y:2,x:14},{y:1,x:13},{y:2,x:13},{y:3,x:13},{y:2,x:12},{y:3,x:12}], // casa 1..7 (celdas lógicas Y,X)
+    metaCoords: [{y:1,x:14},{y:2,x:14},{y:1,x:13},{y:2,x:13},{y:3,x:13},{y:2,x:12},{y:3,x:12}], // meta zigzag 1..7 (celdas lógicas Y,X)
   },
-  // Seat 2: Equipo Amarillo — salida en su X, casa en su esquina
+  // Seat 2: Equipo Amarillo — salida en su X, meta zigzag en su esquina
   2: {
     seatIndex: 2,
     color: 'yellow',
@@ -545,21 +583,21 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
     colored3Index: 39,
     colored3CoordYX: { y: 6, x: 15 },
     double6Index: 42, // casilla 6 (X+6) para 6+6 con un reo
-    casaEntryIndex: 30, // 9 propio: de ahí brinca a su casa
+    metaEntryIndex: 30, // 9 propio: de ahí entra a su meta zigzag
     altEntryIndex: 35,
-    courtyardAnchorsYX: [
+    patioAnchorsYX: [
       { y: 8.55, x: 9.55 },
       { y: 9.05, x: 10.48 },
       { y: 9.85, x: 9.55 },
       { y: 10.08, x: 8.55 },
     ],
-    courtyardExitGateYX: { y: 9.5, x: 11.12 },
-    courtyardEscapeWaypointsYX: [
+    patioExitGateYX: { y: 9.5, x: 11.12 },
+    patioEscapeWaypointsYX: [
       { y: 9.5, x: 13.5 },
     ],
-    casaCoords: [{y:14,x:14},{y:14,x:13},{y:13,x:14},{y:13,x:13},{y:13,x:12},{y:12,x:13},{y:12,x:12}], // casa 1..7 (celdas lógicas Y,X)
+    metaCoords: [{y:14,x:14},{y:14,x:13},{y:13,x:14},{y:13,x:13},{y:13,x:12},{y:12,x:13},{y:12,x:12}], // meta zigzag 1..7 (celdas lógicas Y,X)
   },
-  // Seat 3: Equipo Rojo — salida en su X, casa en su esquina
+  // Seat 3: Equipo Rojo — salida en su X, meta zigzag en su esquina
   3: {
     seatIndex: 3,
     color: 'red',
@@ -569,33 +607,33 @@ export const SEAT_GEOMETRIES: Record<0 | 1 | 2 | 3, SeatGeometry> = {
     colored3Index: 24,
     colored3CoordYX: { y: 15, x: 9 },
     double6Index: 27, // casilla 6 (X+6) para 6+6 con un reo
-    casaEntryIndex: 15, // 9 propio: de ahí brinca a su casa
+    metaEntryIndex: 15, // 9 propio: de ahí entra a su meta zigzag
     altEntryIndex: 20,
-    courtyardAnchorsYX: [
+    patioAnchorsYX: [
       { y: 8.55, x: 6.45 },
       { y: 9.05, x: 5.52 },
       { y: 9.85, x: 6.45 },
       { y: 10.08, x: 7.45 },
     ],
-    courtyardExitGateYX: { y: 11.12, x: 6.5 },
-    courtyardEscapeWaypointsYX: [
+    patioExitGateYX: { y: 11.12, x: 6.5 },
+    patioEscapeWaypointsYX: [
       { y: 13.5, x: 6.5 },
     ],
-    casaCoords: [{y:14,x:1},{y:13,x:1},{y:14,x:2},{y:13,x:2},{y:12,x:2},{y:13,x:3},{y:12,x:3}], // casa 1..7 (celdas lógicas Y,X)
+    metaCoords: [{y:14,x:1},{y:13,x:1},{y:14,x:2},{y:13,x:2},{y:12,x:2},{y:13,x:3},{y:12,x:3}], // meta zigzag 1..7 (celdas lógicas Y,X)
   },
 };
 
 /**
  * Validates that a geometric (Y, X) point lies safely inside the walkable open
- * central octagonal courtyard over COURTYARD cells, strictly avoiding the central
+ * central octagonal patio over PATIO cells, strictly avoiding the central
  * la torre de vigilancia y su escalera.
  */
-export function isInsideCourtyardWalkable(y: number, x: number): boolean {
+export function isInsidePatioWalkable(y: number, x: number): boolean {
   if (y < 5.75 || y > 10.45 || x < 5.15 || x > 10.85) return false;
   const row = Math.floor(y);
   const col = Math.floor(x);
   const cell = ROWS[row]?.[col];
-  if (!cell || cell.kind !== 'COURTYARD') return false;
+  if (!cell || cell.kind !== 'PATIO') return false;
 
   // Exclude central watchtower & its SE staircase footprint + vertical roof visual occlusion zone
   if (y >= 6.45 && y <= 9.35 && x >= 6.95 && x <= 9.12) return false;
@@ -612,8 +650,8 @@ export function isInsideCourtyardWalkable(y: number, x: number): boolean {
 }
 
 /**
- * 1. Logical Position accessor (strictly decoupled from courtyard ambient positions):
- * While ENCARCELADO or LIBRE, logicalCoordYX is null (occupies NO circuit or meta tile).
+ * 1. Posición lógica: en el patio logicalCoordYX es null; en la meta zigzag
+ * (pasos 55..61, incluido el 7 final) sí ocupa su casilla de esquina.
  */
 export function getTokenLogicalPosition(
   token: TokenState,
@@ -622,8 +660,8 @@ export function getTokenLogicalPosition(
   prisonState: TokenState['prisonState'];
   logicalCoordYX: GridCoordYX | null;
   trackIndex: number | null;
-  altLane: TokenState['altLane'];
-  casaSlot: number | null;
+  casaSegura: TokenState['casaSegura'];
+  metaSlot: number | null;
 } {
   if (token.isPolice) {
     const seat = SEAT_GEOMETRIES[seatIndex];
@@ -637,49 +675,40 @@ export function getTokenLogicalPosition(
       prisonState: 'EN_CIRCUITO',
       logicalCoordYX: TRACK_GRID_COORDS[trackIdx],
       trackIndex: trackIdx,
-      altLane: null,
-      casaSlot: null,
+      casaSegura: null,
+      metaSlot: null,
     };
   }
-  if (token.location === 'CELDA' || token.stepsWalked < 0) {
+  if (token.location === 'PATIO' || token.stepsWalked < 0) {
     return {
-      prisonState: 'ENCARCELADO',
+      prisonState: 'EN_PATIO',
       logicalCoordYX: null,
       trackIndex: null,
-      altLane: null,
-      casaSlot: null,
+      casaSegura: null,
+      metaSlot: null,
     };
   }
-  if (token.location === 'META' || token.stepsWalked >= META_STEP) {
+  if (token.location === 'CASA_SEGURA' && token.casaSegura) {
+    const spec = CASAS_SEGURAS[token.casaSegura.side];
+    const clampedSlot = Math.max(0, Math.min(spec.coordsYX.length - 1, token.casaSegura.slot));
     return {
-      prisonState: 'LIBRE',
-      logicalCoordYX: null,
-      trackIndex: null,
-      altLane: null,
-      casaSlot: null,
-    };
-  }
-  if (token.location === 'ALT_LANE' && token.altLane) {
-    const spec = ALT_SAFE_LANES[token.altLane.side];
-    const clampedSlot = Math.max(0, Math.min(spec.coordsYX.length - 1, token.altLane.slot));
-    return {
-      prisonState: 'EN_RUTA_SEGURA',
+      prisonState: 'EN_CASA_SEGURA',
       logicalCoordYX: spec.coordsYX[clampedSlot],
       trackIndex: null,
-      altLane: { ...token.altLane },
-      casaSlot: null,
+      casaSegura: { ...token.casaSegura },
+      metaSlot: null,
     };
   }
-  if (token.location === 'CASA' || token.stepsWalked > MAX_TRACK_STEPS) {
+  if (token.location === 'META' || token.stepsWalked > MAX_TRACK_STEPS) {
     const seat = SEAT_GEOMETRIES[seatIndex];
-    const casaIdx = Math.max(0, Math.min(6, token.stepsWalked - (MAX_TRACK_STEPS + 1)));
-    const pt = seat.casaCoords[casaIdx];
+    const metaIdx = Math.max(0, Math.min(6, token.stepsWalked - (MAX_TRACK_STEPS + 1)));
+    const pt = seat.metaCoords[metaIdx];
     return {
       prisonState: 'EN_META',
       logicalCoordYX: { y: Math.floor(pt.y), x: Math.floor(pt.x) },
       trackIndex: null,
-      altLane: null,
-      casaSlot: casaIdx,
+      casaSegura: null,
+      metaSlot: metaIdx,
     };
   }
   const trackIdx = (SEAT_GEOMETRIES[seatIndex].salidaIndex + token.stepsWalked) % 60;
@@ -687,34 +716,34 @@ export function getTokenLogicalPosition(
     prisonState: 'EN_CIRCUITO',
     logicalCoordYX: TRACK_GRID_COORDS[trackIdx],
     trackIndex: trackIdx,
-    altLane: null,
-    casaSlot: null,
+    casaSegura: null,
+    metaSlot: null,
   };
 }
 
 /**
- * 2. Visual Courtyard Anchor accessor: projects continuous geometric (Y, X) courtyard spot
+ * 2. Visual Patio Anchor accessor: projects continuous geometric (Y, X) patio spot
  * directly via geometricToScreen (independent of board tile centers).
  */
-export function getCourtyardAnchorYX(
+export function getPatioAnchorYX(
   seatIndex: 0 | 1 | 2 | 3,
   tokenNumber: number
 ): GeometricPointYX {
   const seat = SEAT_GEOMETRIES[seatIndex];
-  return seat.courtyardAnchorsYX[tokenNumber % 4];
+  return seat.patioAnchorsYX[tokenNumber % 4];
 }
 
-export function getCourtyardVisualPoint(
+export function getPatioVisualPoint(
   seatIndex: 0 | 1 | 2 | 3,
   tokenNumber: number,
   liftZ = 0
 ): ScreenPoint {
-  const anchor = getCourtyardAnchorYX(seatIndex, tokenNumber);
+  const anchor = getPatioAnchorYX(seatIndex, tokenNumber);
   return geometricToScreen(anchor.y, anchor.x, liftZ);
 }
 
 /**
- * Continuous geometric (Y, X) escape trajectory from the prisoner's live courtyard
+ * Continuous geometric (Y, X) escape trajectory from the prisoner's live patio
  * position through the octagonal enclosure exit toward their quadrant Salida (+toSteps).
  */
 export function getEscapePathGeomYX(
@@ -724,11 +753,11 @@ export function getEscapePathGeomYX(
   fromGeomYX?: GeometricPointYX
 ): GeometricPointYX[] {
   const seat = SEAT_GEOMETRIES[seatIndex];
-  const startPt = fromGeomYX ?? seat.courtyardAnchorsYX[tokenNumber % 4];
+  const startPt = fromGeomYX ?? seat.patioAnchorsYX[tokenNumber % 4];
   const points: GeometricPointYX[] = [
     startPt,
-    seat.courtyardExitGateYX,
-    ...seat.courtyardEscapeWaypointsYX,
+    seat.patioExitGateYX,
+    ...seat.patioEscapeWaypointsYX,
   ];
   for (let s = 0; s <= toSteps; s++) {
     const gp = getTokenGridPoint(seatIndex, tokenNumber, s, null);
@@ -738,7 +767,7 @@ export function getEscapePathGeomYX(
 }
 
 /**
- * 3. Salida cell accessor (strictly separate from courtyard anchors).
+ * 3. Salida cell accessor (strictly separate from patio anchors).
  */
 export function getSalidaCell(seatIndex: 0 | 1 | 2 | 3): {
   trackIndex: number;
@@ -754,19 +783,19 @@ export function getSalidaCell(seatIndex: 0 | 1 | 2 | 3): {
 }
 
 /**
- * 4. Casa/meta accessor (strictly separate from courtyard anchors).
+ * 4. Meta zigzag accessor (separate from patio anchors).
  */
-export function getCasaMetaCell(seatIndex: 0 | 1 | 2 | 3): {
-  casaEntryTrackIndex: number;
-  casaCoords: readonly GeometricPointYX[];
-  casa7CoordYX: GridCoordYX;
+export function getMetaZigzagCell(seatIndex: 0 | 1 | 2 | 3): {
+  metaEntryTrackIndex: number;
+  metaCoords: readonly GeometricPointYX[];
+  meta7CoordYX: GridCoordYX;
 } {
   const seat = SEAT_GEOMETRIES[seatIndex];
-  const last = seat.casaCoords[seat.casaCoords.length - 1];
+  const last = seat.metaCoords[seat.metaCoords.length - 1];
   return {
-    casaEntryTrackIndex: seat.casaEntryIndex,
-    casaCoords: seat.casaCoords,
-    casa7CoordYX: { y: Math.floor(last.y), x: Math.floor(last.x) },
+    metaEntryTrackIndex: seat.metaEntryIndex,
+    metaCoords: seat.metaCoords,
+    meta7CoordYX: { y: Math.floor(last.y), x: Math.floor(last.x) },
   };
 }
 
@@ -774,7 +803,7 @@ export function getTokenGridPoint(
   seatIndex: 0 | 1 | 2 | 3,
   tokenNumber: number,
   stepsWalked: number,
-  altLane: TokenState['altLane'] = null,
+  casaSegura: TokenState['casaSegura'] = null,
   isPolice = false
 ): GeometricPointYX {
   const seat = SEAT_GEOMETRIES[seatIndex];
@@ -784,11 +813,11 @@ export function getTokenGridPoint(
     return TRACK_GRID_COORDS[trackIdx];
   }
   if (stepsWalked < 0) {
-    return seat.courtyardAnchorsYX[tokenNumber % 4];
+    return seat.patioAnchorsYX[tokenNumber % 4];
   }
-  if (altLane) {
-    const spec = ALT_SAFE_LANES[altLane.side];
-    const clampedSlot = Math.max(0, Math.min(spec.centersYX.length - 1, altLane.slot));
+  if (casaSegura) {
+    const spec = CASAS_SEGURAS[casaSegura.side];
+    const clampedSlot = Math.max(0, Math.min(spec.centersYX.length - 1, casaSegura.slot));
     const c = spec.centersYX[clampedSlot];
     return { y: c.y - 0.5, x: c.x - 0.5 }; // logicalToScreen suma 0.5 -> centro desplazado
   }
@@ -796,8 +825,8 @@ export function getTokenGridPoint(
     const trackIdx = (seat.salidaIndex + stepsWalked) % 60;
     return TRACK_GRID_COORDS[trackIdx];
   }
-  const casaIdx = Math.max(0, Math.min(6, stepsWalked - (MAX_TRACK_STEPS + 1)));
-  return seat.casaCoords[casaIdx];
+  const metaIdx = Math.max(0, Math.min(6, stepsWalked - (MAX_TRACK_STEPS + 1)));
+  return seat.metaCoords[metaIdx];
 }
 
 export function getTokenVisualPosition(
@@ -805,13 +834,13 @@ export function getTokenVisualPosition(
   tokenNumber: number,
   stepsWalked: number,
   liftZ = 0,
-  altLane: TokenState['altLane'] = null,
+  casaSegura: TokenState['casaSegura'] = null,
   isPolice = false
 ): ScreenPoint {
   if (!isPolice && stepsWalked < 0) {
-    return getCourtyardVisualPoint(seatIndex, tokenNumber, liftZ);
+    return getPatioVisualPoint(seatIndex, tokenNumber, liftZ);
   }
-  const gp = getTokenGridPoint(seatIndex, tokenNumber, stepsWalked, altLane, isPolice);
+  const gp = getTokenGridPoint(seatIndex, tokenNumber, stepsWalked, casaSegura, isPolice);
   return logicalToScreen(gp.y, gp.x, liftZ);
 }
 
@@ -820,10 +849,10 @@ export function getTokenWorldPoint(
   tokenNumber: number,
   stepsWalked: number,
   liftZ = 0,
-  altLane: TokenState['altLane'] = null,
+  casaSegura: TokenState['casaSegura'] = null,
   isPolice = false
 ): ScreenPoint {
-  return getTokenVisualPosition(seatIndex, tokenNumber, stepsWalked, liftZ, altLane, isPolice);
+  return getTokenVisualPosition(seatIndex, tokenNumber, stepsWalked, liftZ, casaSegura, isPolice);
 }
 
 export function getTrackIndexForSteps(

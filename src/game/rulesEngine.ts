@@ -1,5 +1,5 @@
 import {
-  ALT_SAFE_LANES,
+  CASAS_SEGURAS,
   BIFURCATION_BY_TRACK,
   META_STEP,
   MAX_TRACK_STEPS,
@@ -20,7 +20,7 @@ import {
 } from './turnSystem';
 import type {
   AIDifficulty,
-  AltLanePos,
+  CasaSeguraPos,
   EngineSignal,
   GameLogEntry,
   GameMode,
@@ -109,8 +109,8 @@ function createPoliceTokenForPlayer(
     logicalCoordYX: getCoordYXForTrackIndex(geom.colored3Index),
     stepsWalked: POLICE_HOME_STEPS, // Starts and remains logically on own colored '3' tile
     trackIndex: geom.colored3Index,
-    altLane: null,
-    casaSlot: null,
+    casaSegura: null,
+    metaSlot: null,
   };
 }
 
@@ -129,13 +129,13 @@ export function createInitialGameState(setup: MatchSetup): GameState {
       tokenNumber: tIdx,
       codeName: pal.squadNames[tIdx],
       isPolice: false,
-      prisonState: 'ENCARCELADO',
-      location: 'CELDA',
-      logicalCoordYX: null, // Strictly null while ENCARCELADO
+      prisonState: 'EN_PATIO',
+      location: 'PATIO',
+      logicalCoordYX: null, // Strictly null while EN_PATIO
       stepsWalked: -1,
       trackIndex: null,
-      altLane: null,
-      casaSlot: null,
+      casaSegura: null,
+      metaSlot: null,
     }));
 
     if (corruptPoliceEnabled) {
@@ -281,14 +281,14 @@ function getTokensAtTrack(state: GameState, trackIndex: number): TokenState[] {
   return res;
 }
 
-function getTokensAtAltLane(state: GameState, alt: AltLanePos): TokenState[] {
+function getTokensAtCasaSegura(state: GameState, alt: CasaSeguraPos): TokenState[] {
   const res: TokenState[] = [];
   for (const p of state.players) {
     for (const t of p.tokens) {
       if (
-        t.location === 'ALT_LANE' &&
-        t.altLane?.side === alt.side &&
-        t.altLane.slot === alt.slot
+        t.location === 'CASA_SEGURA' &&
+        t.casaSegura?.side === alt.side &&
+        t.casaSegura.slot === alt.slot
       ) {
         res.push(t);
       }
@@ -297,8 +297,8 @@ function getTokensAtAltLane(state: GameState, alt: AltLanePos): TokenState[] {
   return res;
 }
 
-function getOwnTokensAtCasaSlot(player: PlayerState, slot: number): TokenState[] {
-  return player.tokens.filter((t) => t.location === 'CASA' && t.casaSlot === slot);
+function getOwnTokensAtMetaSlot(player: PlayerState, slot: number): TokenState[] {
+  return player.tokens.filter((t) => t.location === 'META' && t.metaSlot === slot);
 }
 
 function hasAnyTowerAtTrack(state: GameState, trackIndex: number): boolean {
@@ -400,23 +400,23 @@ function canLandOnTrack(
   return { ok: true, victims };
 }
 
-function isTrackAndCasaPathClear(
+function isTrackAndMetaPathClear(
   state: GameState,
   moverPlayerIdx: number,
   fromSteps: number,
   toSteps: number
 ): boolean {
   const mover = state.players[moverPlayerIdx];
-  const casaStart = MAX_TRACK_STEPS + 1;
+  const metaStart = MAX_TRACK_STEPS + 1;
   for (let s = fromSteps + 1; s < toSteps; s++) {
     if (s <= MAX_TRACK_STEPS) {
       const idx = getTrackIndexForSteps(mover.seatIndex, s);
       if (idx !== null && hasAnyTowerAtTrack(state, idx)) {
         return false;
       }
-    } else if (s < META_STEP) {
-      const slot = s - casaStart;
-      if (getOwnTokensAtCasaSlot(mover, slot).length >= 1) { // casa: un solo reo por casilla, no se brinca
+    } else if (s <= META_STEP) {
+      const slot = s - metaStart;
+      if (slot < 6 && getOwnTokensAtMetaSlot(mover, slot).length >= 1) { // meta zigzag 1-6: un reo por casilla, no se brinca; el 7 es llegada y apila
         return false;
       }
     }
@@ -441,10 +441,10 @@ function makeMoveCoordYX(
   seatIndex: 0 | 1 | 2 | 3,
   tokenNumber: number,
   toSteps: number,
-  toAltLane: AltLanePos | null,
+  toCasaSegura: CasaSeguraPos | null,
   isPolice = false
 ): GridCoordYX {
-  const gp = getTokenGridPoint(seatIndex, tokenNumber, toSteps, toAltLane, isPolice);
+  const gp = getTokenGridPoint(seatIndex, tokenNumber, toSteps, toCasaSegura, isPolice);
   return { y: Math.floor(gp.y), x: Math.floor(gp.x) };
 }
 
@@ -489,8 +489,9 @@ function buildPoliceArrestMove(
     fromSteps: POLICE_HOME_STEPS,
     toSteps,
     toTrackIndex,
-    toAltLane: null,
-    toCasaSlot: null,
+    routeChoice: null,
+    toCasaSegura: null,
+    toMetaSlot: null,
     toCoordYX: getCoordYXForTrackIndex(toTrackIndex),
     willCaptureTokenIds: inmateVictims.map((v) => v.id),
     willReachMeta: false,
@@ -498,7 +499,22 @@ function buildPoliceArrestMove(
   };
 }
 
-function buildTrackOrCasaAdvanceMove(
+// Divergencias 14 ajenas en progreso relativo: la propia queda en 59 (>54),
+// porque el reo entra a su meta zigzag desde su 9 (paso 54) y nunca la alcanza.
+function crossesForeignDivergence(
+  player: PlayerState,
+  fromSteps: number,
+  steps: number
+): boolean {
+  if (fromSteps < 0 || fromSteps > MAX_TRACK_STEPS) return false;
+  const salidaIdx = SEAT_GEOMETRIES[player.seatIndex].salidaIndex;
+  return [5, 20, 35, 50].some((bifTrack) => {
+    const bifStep = (bifTrack - salidaIdx + 60) % 60;
+    return bifStep < MAX_TRACK_STEPS && fromSteps <= bifStep && fromSteps + steps > bifStep;
+  });
+}
+
+function buildTrackOrMetaAdvanceMove(
   state: GameState,
   playerIdx: number,
   token: TokenState,
@@ -509,29 +525,29 @@ function buildTrackOrCasaAdvanceMove(
   if (token.isPolice) {
     return null;
   }
-  if (token.location === 'CELDA' || token.location === 'META' || token.location === 'ALT_LANE') {
+  if (token.location === 'PATIO' || token.location === 'CASA_SEGURA' || token.stepsWalked >= META_STEP) {
     return null;
   }
   const toSteps = token.stepsWalked + steps;
   if (toSteps > META_STEP) return null;
 
   const player = state.players[playerIdx];
-  if (!isTrackAndCasaPathClear(state, playerIdx, token.stepsWalked, toSteps)) {
+  if (!isTrackAndMetaPathClear(state, playerIdx, token.stepsWalked, toSteps)) {
     return null;
   }
 
   const toTrackIndex = getTrackIndexForSteps(player.seatIndex, toSteps);
-  const casaStart = MAX_TRACK_STEPS + 1;
-  const toCasaSlot =
-    toSteps >= casaStart && toSteps < META_STEP ? toSteps - casaStart : null;
+  const metaStart = MAX_TRACK_STEPS + 1;
+  const toMetaSlot =
+    toSteps >= metaStart && toSteps <= META_STEP ? toSteps - metaStart : null;
 
   let victims: TokenState[] = [];
   if (toTrackIndex !== null) {
     const landing = canLandOnTrack(state, playerIdx, toTrackIndex, 1);
     if (!landing.ok) return null;
     victims = landing.victims;
-  } else if (toCasaSlot !== null) {
-    if (getOwnTokensAtCasaSlot(player, toCasaSlot).length >= 1) {
+  } else if (toMetaSlot !== null && toMetaSlot < 6) {
+    if (getOwnTokensAtMetaSlot(player, toMetaSlot).length >= 1) {
       return null;
     }
   }
@@ -547,8 +563,9 @@ function buildTrackOrCasaAdvanceMove(
     fromSteps: token.stepsWalked,
     toSteps,
     toTrackIndex,
-    toAltLane: null,
-    toCasaSlot,
+    routeChoice: crossesForeignDivergence(player, token.stepsWalked, steps) ? 'RECTA' : null,
+    toCasaSegura: null,
+    toMetaSlot,
     toCoordYX: makeMoveCoordYX(player.seatIndex, token.tokenNumber, toSteps, null),
     willCaptureTokenIds: victims.map((v) => v.id),
     willReachMeta: toSteps === META_STEP,
@@ -567,9 +584,9 @@ function buildTowerAdvanceMove(
   if (token.location !== 'TRACK' || partner.location !== 'TRACK') return null;
   if (token.id > partner.id) return null; // Deduplicate pair representation
   const toSteps = token.stepsWalked + steps;
-  // Las torres no entran a la casa: se quedan en el perímetro (paso <=54)
+  // Torres (sin decisión canónica de Daniel): no entran a casa segura ni a meta; perímetro paso <=54
   if (toSteps > MAX_TRACK_STEPS) return null;
-  if (!isTrackAndCasaPathClear(state, playerIdx, token.stepsWalked, toSteps)) return null;
+  if (!isTrackAndMetaPathClear(state, playerIdx, token.stepsWalked, toSteps)) return null;
 
   const player = state.players[playerIdx];
   const toTrackIndex = getTrackIndexForSteps(player.seatIndex, toSteps);
@@ -589,8 +606,9 @@ function buildTowerAdvanceMove(
     fromSteps: token.stepsWalked,
     toSteps,
     toTrackIndex,
-    toAltLane: null,
-    toCasaSlot: null,
+    routeChoice: crossesForeignDivergence(player, token.stepsWalked, steps) ? 'RECTA' : null,
+    toCasaSegura: null,
+    toMetaSlot: null,
     toCoordYX: makeMoveCoordYX(player.seatIndex, token.tokenNumber, toSteps, null),
     willCaptureTokenIds: landing.victims.map((v) => v.id),
     willReachMeta: false,
@@ -598,7 +616,7 @@ function buildTowerAdvanceMove(
   };
 }
 
-function buildEnterOrAdvanceAltLaneMoves(
+function buildEnterOrAdvanceCasaSeguraMoves(
   state: GameState,
   playerIdx: number,
   token: TokenState,
@@ -608,34 +626,35 @@ function buildEnterOrAdvanceAltLaneMoves(
   const player = state.players[playerIdx];
   const results: LegalMoveOption[] = [];
 
-  // Case A: Already inside ALT_SAFE_LANE (no jumping allowed, max 1 token per slot)
-  if (token.location === 'ALT_LANE' && token.altLane) {
-    const laneSpec = ALT_SAFE_LANES[token.altLane.side];
-    const nextSlot = token.altLane.slot + steps;
+  // Case A: Already inside CASA_SEGURA (no jumping allowed, max 1 token per slot)
+  if (token.location === 'CASA_SEGURA' && token.casaSegura) {
+    const laneSpec = CASAS_SEGURAS[token.casaSegura.side];
+    const nextSlot = token.casaSegura.slot + steps;
 
     // Check every intermediate slot up to min(6, nextSlot)
     const maxCheckSlot = Math.min(6, nextSlot);
-    for (let s = token.altLane.slot + 1; s <= maxCheckSlot; s++) {
-      if (getTokensAtAltLane(state, { side: laneSpec.side, slot: s }).length > 0) {
+    for (let s = token.casaSegura.slot + 1; s <= maxCheckSlot; s++) {
+      if (getTokensAtCasaSegura(state, { side: laneSpec.side, slot: s }).length > 0) {
         return [];
       }
     }
 
     if (nextSlot <= 6) {
-      const toAlt: AltLanePos = { side: laneSpec.side, slot: nextSlot };
+      const toCasa: CasaSeguraPos = { side: laneSpec.side, slot: nextSlot };
       results.push({
-        id: `${token.id}_altstay_${laneSpec.side}_${nextSlot}_${diceUsed.join('+')}`,
+        id: `${token.id}_segura_stay_${laneSpec.side}_${nextSlot}_${diceUsed.join('+')}`,
         tokenId: token.id,
         priorityTier: 'MOVER',
-        kind: 'ENTER_ALT_LANE',
+        kind: 'ENTER_CASA_SEGURA',
         diceUsed,
         steps,
         fromSteps: token.stepsWalked,
         toSteps: token.stepsWalked, // stepsWalked remains anchored at bifurcation until convergence
         toTrackIndex: null,
-        toAltLane: toAlt,
-        toCasaSlot: null,
-        toCoordYX: makeMoveCoordYX(player.seatIndex, token.tokenNumber, token.stepsWalked, toAlt),
+        routeChoice: 'SEGURA',
+        toCasaSegura: toCasa,
+        toMetaSlot: null,
+        toCoordYX: makeMoveCoordYX(player.seatIndex, token.tokenNumber, token.stepsWalked, toCasa),
         willCaptureTokenIds: [],
         willReachMeta: false,
         willLandSafeShadow: true,
@@ -643,7 +662,7 @@ function buildEnterOrAdvanceAltLaneMoves(
       return results;
     }
 
-    // Exiting bridge onto convergence trackIndex (bifStep + 5) and possibly further
+    // Sale de la casa segura a la convergencia 4 (bifStep + 5) y puede seguir
     const seatSalida = SEAT_GEOMETRIES[player.seatIndex].salidaIndex;
     const bifStep = (laneSpec.bifurcationTrackIdx - seatSalida + 60) % 60;
     const convStep = bifStep + 5; // 8th step out of slot 6 (1..7 -> convergence)
@@ -652,26 +671,26 @@ function buildEnterOrAdvanceAltLaneMoves(
     if (toSteps > META_STEP) return [];
 
     // Check track blocks from convStep onward
-    if (extraStepsAfterConv > 0 && !isTrackAndCasaPathClear(state, playerIdx, convStep - 1, toSteps)) {
+    if (extraStepsAfterConv > 0 && !isTrackAndMetaPathClear(state, playerIdx, convStep - 1, toSteps)) {
       return [];
     }
 
     const toTrackIndex = getTrackIndexForSteps(player.seatIndex, toSteps);
-    const casaStart = MAX_TRACK_STEPS + 1;
-    const toCasaSlot =
-      toSteps >= casaStart && toSteps < META_STEP ? toSteps - casaStart : null;
+    const metaStart = MAX_TRACK_STEPS + 1;
+    const toMetaSlot =
+      toSteps >= metaStart && toSteps <= META_STEP ? toSteps - metaStart : null;
 
     let victims: TokenState[] = [];
     if (toTrackIndex !== null) {
       const landing = canLandOnTrack(state, playerIdx, toTrackIndex, 1);
       if (!landing.ok) return [];
       victims = landing.victims;
-    } else if (toCasaSlot !== null && getOwnTokensAtCasaSlot(player, toCasaSlot).length >= 1) {
+    } else if (toMetaSlot !== null && toMetaSlot < 6 && getOwnTokensAtMetaSlot(player, toMetaSlot).length >= 1) {
       return [];
     }
 
     results.push({
-      id: `${token.id}_altexit_${diceUsed.join('+')}`,
+      id: `${token.id}_segura_exit_${diceUsed.join('+')}`,
       tokenId: token.id,
       priorityTier: victims.length > 0 ? 'PEGAR' : 'MOVER',
       kind: 'ADVANCE',
@@ -680,8 +699,9 @@ function buildEnterOrAdvanceAltLaneMoves(
       fromSteps: token.stepsWalked,
       toSteps,
       toTrackIndex,
-      toAltLane: null,
-      toCasaSlot,
+      routeChoice: 'SEGURA',
+      toCasaSegura: null,
+      toMetaSlot,
       toCoordYX: makeMoveCoordYX(player.seatIndex, token.tokenNumber, toSteps, null),
       willCaptureTokenIds: victims.map((v) => v.id),
       willReachMeta: toSteps === META_STEP,
@@ -693,7 +713,7 @@ function buildEnterOrAdvanceAltLaneMoves(
   // Case B: On outer TRACK, single token reaching or passing a bifurcation '14' (indices 5,20,35,50)
   if (token.location === 'TRACK') {
     // Divergencias 14 relativas a la X propia; la propia queda en paso 59 (>54):
-    // el reo entra a su casa desde su 9 y NUNCA entra a su propia zona segura.
+    // el reo entra a su meta zigzag desde su 9 y NUNCA entra a su propia casa/zona segura.
     // La ruta recta (B) ya viene como avance normal: en cada 14 el jugador elige.
     const salidaIdx = SEAT_GEOMETRIES[player.seatIndex].salidaIndex;
     for (const bifTrack of [5, 20, 35, 50]) {
@@ -701,40 +721,80 @@ function buildEnterOrAdvanceAltLaneMoves(
       if (bifStep >= 54) continue;
       if (token.stepsWalked > bifStep || token.stepsWalked + steps <= bifStep) continue;
       // Only check track path up to bifStep
-      if (!isTrackAndCasaPathClear(state, playerIdx, token.stepsWalked, bifStep + 1)) continue;
+      if (!isTrackAndMetaPathClear(state, playerIdx, token.stepsWalked, bifStep + 1)) continue;
 
       const bifTrackIdx = getTrackIndexForSteps(player.seatIndex, bifStep);
       if (bifTrackIdx === null) continue;
       const side = BIFURCATION_BY_TRACK[bifTrackIdx];
       if (!side) continue;
 
-      const stepsIntoAlt = steps - (bifStep - token.stepsWalked); // 1..7 inside bridge
-      if (stepsIntoAlt < 1 || stepsIntoAlt > 7) continue;
+      const stepsIntoCasa = steps - (bifStep - token.stepsWalked); // 1..7 dentro; 8 converge en la 4; >8 pasa de la 4
+      if (stepsIntoCasa < 1) continue;
 
-      const targetSlot = stepsIntoAlt - 1;
+      const targetSlot = Math.min(6, stepsIntoCasa - 1);
       let blocked = false;
       for (let s = 0; s <= targetSlot; s++) {
-        if (getTokensAtAltLane(state, { side, slot: s }).length > 0) {
+        if (getTokensAtCasaSegura(state, { side, slot: s }).length > 0) {
           blocked = true;
           break;
         }
       }
       if (blocked) continue;
 
-      const toAlt: AltLanePos = { side, slot: targetSlot };
+      if (stepsIntoCasa > 7) {
+        // Atraviesa toda la casa segura en un tiro: 14 -> 1..7 -> 4 (y más allá).
+        const convStep = bifStep + 5;
+        const toSteps = convStep + (stepsIntoCasa - 8);
+        if (toSteps > META_STEP) continue;
+        if (!isTrackAndMetaPathClear(state, playerIdx, convStep - 1, toSteps)) continue;
+        const toTrackIndex = getTrackIndexForSteps(player.seatIndex, toSteps);
+        const metaStart = MAX_TRACK_STEPS + 1;
+        const toMetaSlot =
+          toSteps >= metaStart && toSteps <= META_STEP ? toSteps - metaStart : null;
+        let victims: TokenState[] = [];
+        if (toTrackIndex !== null) {
+          const landing = canLandOnTrack(state, playerIdx, toTrackIndex, 1);
+          if (!landing.ok) continue;
+          victims = landing.victims;
+        } else if (toMetaSlot !== null && toMetaSlot < 6 && getOwnTokensAtMetaSlot(player, toMetaSlot).length >= 1) {
+          continue;
+        }
+        results.push({
+          id: `${token.id}_segura_through_${side}_${toSteps}_${diceUsed.join('+')}`,
+          tokenId: token.id,
+          priorityTier: victims.length > 0 ? 'PEGAR' : 'MOVER',
+          kind: 'ENTER_CASA_SEGURA',
+          diceUsed,
+          steps,
+          fromSteps: token.stepsWalked,
+          toSteps,
+          toTrackIndex,
+          routeChoice: 'SEGURA',
+          toCasaSegura: null,
+          toMetaSlot,
+          toCoordYX: makeMoveCoordYX(player.seatIndex, token.tokenNumber, toSteps, null),
+          willCaptureTokenIds: victims.map((v) => v.id),
+          willReachMeta: toSteps === META_STEP,
+          willLandSafeShadow: toTrackIndex !== null && isTrackIndexSafe(toTrackIndex),
+        });
+        continue;
+      }
+
+      const toCasa: CasaSeguraPos = { side, slot: targetSlot };
       results.push({
-        id: `${token.id}_altenter_${side}_${targetSlot}_${diceUsed.join('+')}`,
+        id: `${token.id}_segura_enter_${side}_${targetSlot}_${diceUsed.join('+')}`,
         tokenId: token.id,
         priorityTier: 'MOVER',
-        kind: 'ENTER_ALT_LANE',
+        kind: 'ENTER_CASA_SEGURA',
         diceUsed,
         steps,
         fromSteps: token.stepsWalked,
         toSteps: bifStep,
         toTrackIndex: null,
-        toAltLane: toAlt,
-        toCasaSlot: null,
-        toCoordYX: makeMoveCoordYX(player.seatIndex, token.tokenNumber, bifStep, toAlt),
+        routeChoice: 'SEGURA',
+        toCasaSegura: toCasa,
+        toMetaSlot: null,
+        toCoordYX: makeMoveCoordYX(player.seatIndex, token.tokenNumber, bifStep, toCasa),
         willCaptureTokenIds: [],
         willReachMeta: false,
         willLandSafeShadow: true,
@@ -749,21 +809,21 @@ function buildTableEscapeMoves(state: GameState, playerIdx: number, dice: number
   if (dice.length !== 2) return [];
   const [d1, d2] = dice;
   const player = state.players[playerIdx];
-  const cellTokens = player.tokens.filter((t) => t.location === 'CELDA');
-  if (cellTokens.length === 0) return [];
+  const patioTokens = player.tokens.filter((t) => t.location === 'PATIO');
+  if (patioTokens.length === 0) return [];
 
   const seat = SEAT_GEOMETRIES[player.seatIndex];
   const escapes: LegalMoveOption[] = [];
 
   for (const rule of RELEASE_RULES_TABLE) {
     if (!rule.diceMatches(d1, d2)) continue;
-    if (cellTokens.length < rule.tokenCount) continue;
+    if (patioTokens.length < rule.tokenCount) continue;
 
     const targetSteps = rule.targetStep;
     const targetTrackIdx = (seat.salidaIndex + targetSteps) % 60;
 
     // Check intermediate track blocks when releasing directly to step +3 or +6
-    if (targetSteps > 0 && !isTrackAndCasaPathClear(state, playerIdx, -1, targetSteps)) {
+    if (targetSteps > 0 && !isTrackAndMetaPathClear(state, playerIdx, -1, targetSteps)) {
       continue;
     }
 
@@ -773,8 +833,8 @@ function buildTableEscapeMoves(state: GameState, playerIdx: number, dice: number
     const coord = getCoordYXForTrackIndex(targetTrackIdx);
 
     if (rule.tokenCount === 2) {
-      const tokA = cellTokens[0];
-      const tokB = cellTokens[1];
+      const tokA = patioTokens[0];
+      const tokB = patioTokens[1];
       escapes.push({
         id: `${tokA.id}_${rule.kind}_${d1}+${d2}`,
         tokenId: tokA.id,
@@ -786,15 +846,16 @@ function buildTableEscapeMoves(state: GameState, playerIdx: number, dice: number
         fromSteps: -1,
         toSteps: targetSteps,
         toTrackIndex: targetTrackIdx,
-        toAltLane: null,
-        toCasaSlot: null,
+        routeChoice: null,
+        toCasaSegura: null,
+        toMetaSlot: null,
         toCoordYX: coord,
         willCaptureTokenIds: landing.victims.map((v) => v.id),
         willReachMeta: false,
         willLandSafeShadow: isTrackIndexSafe(targetTrackIdx),
       });
     } else {
-      for (const tok of cellTokens) {
+      for (const tok of patioTokens) {
         escapes.push({
           id: `${tok.id}_${rule.kind}_${d1}+${d2}`,
           tokenId: tok.id,
@@ -805,8 +866,9 @@ function buildTableEscapeMoves(state: GameState, playerIdx: number, dice: number
           fromSteps: -1,
           toSteps: targetSteps,
           toTrackIndex: targetTrackIdx,
-          toAltLane: null,
-          toCasaSlot: null,
+          routeChoice: null,
+          toCasaSegura: null,
+          toMetaSlot: null,
           toCoordYX: coord,
           willCaptureTokenIds: landing.victims.map((v) => v.id),
           willReachMeta: false,
@@ -819,22 +881,52 @@ function buildTableEscapeMoves(state: GameState, playerIdx: number, dice: number
   return escapes;
 }
 
+// La prioridad Sacar->Pegar->Mover (sin decisión canónica) no debe borrar la
+// elección canónica: si una ruta queda, su contraparte recta/segura del mismo
+// reo y mismos dados también queda.
+function keepRouteChoicePairs(
+  all: LegalMoveOption[],
+  kept: LegalMoveOption[]
+): LegalMoveOption[] {
+  const result = [...kept];
+  for (const m of kept) {
+    if (!m.routeChoice) continue;
+    const counterpart = all.find(
+      (o) =>
+        o.tokenId === m.tokenId &&
+        o.routeChoice !== null &&
+        o.routeChoice !== m.routeChoice &&
+        o.steps === m.steps &&
+        o.diceUsed.slice().sort().join(',') === m.diceUsed.slice().sort().join(',') &&
+        !result.some((r) => r.id === o.id)
+    );
+    if (counterpart) result.push(counterpart);
+  }
+  return result;
+}
+
 export function computeLegalMoves(state: GameState): LegalMoveOption[] {
   const player = state.players[state.currentPlayerIdx];
 
-  // 1. Pending +10 capture bonus takes immediate precedence before remaining dice (inmates only, never police)
+  // 1. Bono +10 (sin decisión canónica de Daniel): si sigue presente, también
+  // debe ofrecer Ruta Recta / Ruta Segura al cruzar una 14 ajena.
   if (state.pendingBonusSteps.length > 0) {
     const bonusSteps = state.pendingBonusSteps[0];
     const bonusMoves: LegalMoveOption[] = [];
     for (const tok of player.tokens) {
       if (tok.isPolice) continue;
-      if (tok.location === 'ALT_LANE') {
-        const altMoves = buildEnterOrAdvanceAltLaneMoves(state, state.currentPlayerIdx, tok, [], bonusSteps);
-        for (const m of altMoves) {
-          bonusMoves.push({ ...m, kind: 'CAPTURE_BONUS_10', id: `${m.tokenId}_bonus10_${m.toSteps}` });
+      if (tok.location === 'CASA_SEGURA' || tok.location === 'TRACK') {
+        const seguraMoves = buildEnterOrAdvanceCasaSeguraMoves(state, state.currentPlayerIdx, tok, [], bonusSteps);
+        for (const m of seguraMoves) {
+          bonusMoves.push({
+            ...m,
+            kind: 'CAPTURE_BONUS_10',
+            id: `${m.tokenId}_bonus10_SEGURA_${m.toSteps}_${m.toCasaSegura?.slot ?? 'through'}`,
+          });
         }
-      } else if (tok.location === 'TRACK' || tok.location === 'CASA') {
-        const adv = buildTrackOrCasaAdvanceMove(
+      }
+      if (tok.location === 'TRACK' || tok.location === 'META') {
+        const adv = buildTrackOrMetaAdvanceMove(
           state,
           state.currentPlayerIdx,
           tok,
@@ -842,11 +934,11 @@ export function computeLegalMoves(state: GameState): LegalMoveOption[] {
           bonusSteps,
           'CAPTURE_BONUS_10'
         );
-        if (adv) bonusMoves.push(adv);
+        if (adv) bonusMoves.push({ ...adv, id: `${adv.tokenId}_bonus10_${adv.routeChoice ?? 'RECTA'}_${adv.toSteps}` });
       }
     }
     const pegarBonus = bonusMoves.filter((m) => m.willCaptureTokenIds.length > 0);
-    return pegarBonus.length > 0 ? pegarBonus : bonusMoves;
+    return pegarBonus.length > 0 ? keepRouteChoicePairs(bonusMoves, pegarBonus) : bonusMoves;
   }
 
   const rem = state.remainingDice;
@@ -857,8 +949,8 @@ export function computeLegalMoves(state: GameState): LegalMoveOption[] {
 
   const pushUnique = (m: LegalMoveOption | null) => {
     if (!m) return;
-    const key = `${m.kind}_${m.tokenId}_${m.partnerTokenId ?? ''}_${m.toSteps}_${
-      m.toAltLane ? `${m.toAltLane.side}_${m.toAltLane.slot}` : ''
+    const key = `${m.kind}_${m.routeChoice ?? ''}_${m.tokenId}_${m.partnerTokenId ?? ''}_${m.toSteps}_${
+      m.toCasaSegura ? `${m.toCasaSegura.side}_${m.toCasaSegura.slot}` : ''
     }_${m.diceUsed.slice().sort().join(',')}`;
     if (!seenKeys.has(key)) {
       seenKeys.add(key);
@@ -879,18 +971,18 @@ export function computeLegalMoves(state: GameState): LegalMoveOption[] {
         if (state.corruptPoliceEnabled && tok.location === 'TRACK') {
           pushUnique(buildPoliceArrestMove(state, state.currentPlayerIdx, tok, d));
         }
-      } else if (tok.location === 'TRACK' || tok.location === 'CASA') {
-        pushUnique(buildTrackOrCasaAdvanceMove(state, state.currentPlayerIdx, tok, [d], d));
-        for (const altM of buildEnterOrAdvanceAltLaneMoves(state, state.currentPlayerIdx, tok, [d], d)) {
-          pushUnique(altM);
+      } else if (tok.location === 'TRACK' || tok.location === 'META') {
+        pushUnique(buildTrackOrMetaAdvanceMove(state, state.currentPlayerIdx, tok, [d], d));
+        for (const seguraM of buildEnterOrAdvanceCasaSeguraMoves(state, state.currentPlayerIdx, tok, [d], d)) {
+          pushUnique(seguraM);
         }
         const partner = getPartnerTokenInTower(player, tok);
         if (partner) {
           pushUnique(buildTowerAdvanceMove(state, state.currentPlayerIdx, tok, partner, [d], d));
         }
-      } else if (tok.location === 'ALT_LANE') {
-        for (const altM of buildEnterOrAdvanceAltLaneMoves(state, state.currentPlayerIdx, tok, [d], d)) {
-          pushUnique(altM);
+      } else if (tok.location === 'CASA_SEGURA') {
+        for (const seguraM of buildEnterOrAdvanceCasaSeguraMoves(state, state.currentPlayerIdx, tok, [d], d)) {
+          pushUnique(seguraM);
         }
       }
     }
@@ -903,41 +995,41 @@ export function computeLegalMoves(state: GameState): LegalMoveOption[] {
     for (const tok of player.tokens) {
       if (tok.isPolice) {
         continue;
-      } else if (tok.location === 'TRACK' || tok.location === 'CASA') {
-        pushUnique(buildTrackOrCasaAdvanceMove(state, state.currentPlayerIdx, tok, [d1, d2], sum));
-        for (const altM of buildEnterOrAdvanceAltLaneMoves(
+      } else if (tok.location === 'TRACK' || tok.location === 'META') {
+        pushUnique(buildTrackOrMetaAdvanceMove(state, state.currentPlayerIdx, tok, [d1, d2], sum));
+        for (const seguraM of buildEnterOrAdvanceCasaSeguraMoves(
           state,
           state.currentPlayerIdx,
           tok,
           [d1, d2],
           sum
         )) {
-          pushUnique(altM);
+          pushUnique(seguraM);
         }
         const partner = getPartnerTokenInTower(player, tok);
         if (partner) {
           pushUnique(buildTowerAdvanceMove(state, state.currentPlayerIdx, tok, partner, [d1, d2], sum));
         }
-      } else if (tok.location === 'ALT_LANE') {
-        for (const altM of buildEnterOrAdvanceAltLaneMoves(
+      } else if (tok.location === 'CASA_SEGURA') {
+        for (const seguraM of buildEnterOrAdvanceCasaSeguraMoves(
           state,
           state.currentPlayerIdx,
           tok,
           [d1, d2],
           sum
         )) {
-          pushUnique(altM);
+          pushUnique(seguraM);
         }
       }
     }
   }
 
-  // Enforce strict regulatory priority: SACAR -> PEGAR -> MOVER
+  // Prioridad existente Sacar -> Pegar -> Mover, sin borrar la elección de ruta.
   const sacarMoves = candidates.filter((m) => m.priorityTier === 'SACAR');
-  if (sacarMoves.length > 0) return sacarMoves;
+  if (sacarMoves.length > 0) return keepRouteChoicePairs(candidates, sacarMoves);
 
   const pegarMoves = candidates.filter((m) => m.priorityTier === 'PEGAR');
-  if (pegarMoves.length > 0) return pegarMoves;
+  if (pegarMoves.length > 0) return keepRouteChoicePairs(candidates, pegarMoves);
 
   return candidates;
 }
@@ -983,7 +1075,8 @@ export interface MoveResolution {
     color: PlayerColor;
     fromSteps: number;
     toSteps: number;
-    toAltLane: AltLanePos | null;
+    toCasaSegura: CasaSeguraPos | null;
+    routeChoice: 'RECTA' | 'SEGURA' | null;
     isEscape: boolean;
     reachedMeta: boolean;
   };
@@ -994,40 +1087,35 @@ function updateTokenPosition(
   seatIndex: 0 | 1 | 2 | 3,
   toSteps: number,
   toTrackIndex: number | null,
-  toAltLane: AltLanePos | null,
-  toCasaSlot: number | null
+  toCasaSegura: CasaSeguraPos | null,
+  toMetaSlot: number | null
 ) {
   token.stepsWalked = toSteps;
   if (token.isPolice) {
     token.location = 'TRACK';
     token.trackIndex = toTrackIndex;
-    token.altLane = null;
-    token.casaSlot = null;
+    token.casaSegura = null;
+    token.metaSlot = null;
   } else if (toSteps < 0) {
-    token.location = 'CELDA';
+    token.location = 'PATIO';
     token.trackIndex = null;
-    token.altLane = null;
-    token.casaSlot = null;
-  } else if (toSteps === META_STEP) {
+    token.casaSegura = null;
+    token.metaSlot = null;
+  } else if (toCasaSegura) {
+    token.location = 'CASA_SEGURA';
+    token.trackIndex = null;
+    token.casaSegura = { ...toCasaSegura };
+    token.metaSlot = null;
+  } else if (toMetaSlot !== null) {
     token.location = 'META';
     token.trackIndex = null;
-    token.altLane = null;
-    token.casaSlot = null;
-  } else if (toAltLane) {
-    token.location = 'ALT_LANE';
-    token.trackIndex = null;
-    token.altLane = { ...toAltLane };
-    token.casaSlot = null;
-  } else if (toCasaSlot !== null) {
-    token.location = 'CASA';
-    token.trackIndex = null;
-    token.altLane = null;
-    token.casaSlot = toCasaSlot;
+    token.casaSegura = null;
+    token.metaSlot = toMetaSlot;
   } else {
     token.location = 'TRACK';
     token.trackIndex = toTrackIndex;
-    token.altLane = null;
-    token.casaSlot = null;
+    token.casaSegura = null;
+    token.metaSlot = null;
   }
 
   const synced = getTokenLogicalPosition(token, seatIndex);
@@ -1040,7 +1128,7 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
     ...p,
     tokens: p.tokens.map((t) => ({
       ...t,
-      altLane: t.altLane ? { ...t.altLane } : null,
+      casaSegura: t.casaSegura ? { ...t.casaSegura } : null,
       logicalCoordYX: t.logicalCoordYX ? { ...t.logicalCoordYX } : null,
     })),
   }));
@@ -1058,8 +1146,8 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
     mover.seatIndex,
     move.toSteps,
     move.toTrackIndex,
-    move.toAltLane,
-    move.toCasaSlot
+    move.toCasaSegura,
+    move.toMetaSlot
   );
   if (partner) {
     updateTokenPosition(
@@ -1067,8 +1155,8 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
       mover.seatIndex,
       move.toSteps,
       move.toTrackIndex,
-      move.toAltLane,
-      move.toCasaSlot
+      move.toCasaSegura,
+      move.toMetaSlot
     );
   }
 
@@ -1076,7 +1164,7 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
   if (isEscape) {
     const escapedCount = partner ? 2 : 1;
     mover.escapes += escapedCount;
-    const coordTag = `(${move.toCoordYX.y},${move.toCoordYX.x})`;
+    const coordTag = `(${move.toCoordYX.y + 1},${move.toCoordYX.x + 1})`; // (fila,columna) 1-16
     logs = addLog(
       logs,
       state.turnNumber,
@@ -1128,16 +1216,16 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
           ot.stepsWalked = POLICE_HOME_STEPS;
           ot.trackIndex = victimSeat.colored3Index;
           ot.logicalCoordYX = getCoordYXForTrackIndex(victimSeat.colored3Index);
-          ot.altLane = null;
-          ot.casaSlot = null;
+          ot.casaSegura = null;
+          ot.metaSlot = null;
         } else {
-          ot.prisonState = 'ENCARCELADO';
-          ot.location = 'CELDA';
+          ot.prisonState = 'EN_PATIO';
+          ot.location = 'PATIO';
           ot.logicalCoordYX = null;
           ot.stepsWalked = -1;
           ot.trackIndex = null;
-          ot.altLane = null;
-          ot.casaSlot = null;
+          ot.casaSegura = null;
+          ot.metaSlot = null;
         }
         mover.captures += 1;
       }
@@ -1153,8 +1241,8 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
     token.stepsWalked = POLICE_HOME_STEPS;
     token.trackIndex = moverSeat.colored3Index;
     token.logicalCoordYX = getCoordYXForTrackIndex(moverSeat.colored3Index);
-    token.altLane = null;
-    token.casaSlot = null;
+    token.casaSegura = null;
+    token.metaSlot = null;
     returnedToColored3 = capturedTokens.length > 0;
   }
 
@@ -1170,8 +1258,8 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
         logs,
         state.turnNumber,
         mover.color,
-        `¡ARRESTO! Policía de ${mover.name} arrestó al rival en casilla (${move.toCoordYX.y},${move.toCoordYX.x}) y regresó a su casilla 3.`,
-        `ARREST! ${mover.name}'s officer arrested the rival at (${move.toCoordYX.y},${move.toCoordYX.x}) and returned to tile 3.`,
+        `¡ARRESTO! Policía de ${mover.name} arrestó al rival en casilla (${move.toCoordYX.y + 1},${move.toCoordYX.x + 1}), lo regresó al patio y regresó a su casilla 3.`,
+        `ARREST! ${mover.name}'s officer arrested the rival at (${move.toCoordYX.y + 1},${move.toCoordYX.x + 1}), sent him back to the patio and returned to tile 3.`,
         'capture'
       );
     } else {
@@ -1181,8 +1269,8 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
         logs,
         state.turnNumber,
         mover.color,
-        `¡GOLPE! ${mover.name} capturó y gana +10 pasos.`,
-        `CAPTURE! ${mover.name} captured & earned +10 bonus steps!`,
+        `¡GOLPE! ${mover.name} capturó: el rival regresa al patio y gana +10 pasos.`,
+        `CAPTURE! ${mover.name} captured: rival returns to the patio, +10 bonus steps!`,
         'capture'
       );
     }
@@ -1193,8 +1281,8 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
       logs,
       state.turnNumber,
       mover.color,
-      `¡${mover.name} metió ficha a la meta!`,
-      `${mover.name} reached the goal!`,
+      `¡${mover.name} llegó al 7 de su meta zigzag!`,
+      `${mover.name} reached zigzag 7 of the goal!`,
       'victory'
     );
   }
@@ -1206,8 +1294,10 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
     if (idx !== -1) nextRemaining.splice(idx, 1);
   }
 
-  // Check if mover won (los 4 reos en META; optional policeman never counts)
-  const won = mover.tokens.filter((t) => !t.isPolice).every((t) => t.location === 'META');
+  // Victoria: los 4 reos en el zigzag 7 (paso 61); el policía opcional no cuenta.
+  const won = mover.tokens
+    .filter((t) => !t.isPolice)
+    .every((t) => t.location === 'META' && t.stepsWalked >= META_STEP);
   if (won) {
     mover.finishedRank = 1;
     logs = addLog(
@@ -1295,7 +1385,8 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
       color: mover.color,
       fromSteps,
       toSteps: move.toSteps,
-      toAltLane: move.toAltLane,
+      toCasaSegura: move.toCasaSegura,
+      routeChoice: move.routeChoice,
       isEscape,
       reachedMeta: move.willReachMeta,
     },
@@ -1423,20 +1514,20 @@ export function resolveDiceRoll(state: GameState, dice: [number, number]): {
       ...p,
       tokens: p.tokens.map((t) => ({
         ...t,
-        altLane: t.altLane ? { ...t.altLane } : null,
+        casaSegura: t.casaSegura ? { ...t.casaSegura } : null,
         logicalCoordYX: t.logicalCoordYX ? { ...t.logicalCoordYX } : null,
       })),
     }));
     const offender = players[state.currentPlayerIdx];
-    // La penalización devuelve a prisión al reo más adelantado,
-    // considerando también el avance dentro de una ruta alternativa.
+    // Penalización existente (sin decisión canónica): devuelve al patio al reo
+    // más adelantado, incluido el avance dentro de una casa segura.
     const progressOf = (t: TokenState): number => {
-      if (t.location === 'ALT_LANE' && t.altLane) return t.stepsWalked + t.altLane.slot + 1;
-      if (t.location === 'META') return META_STEP + 1;
+      if (t.location === 'CASA_SEGURA' && t.casaSegura) return t.stepsWalked + t.casaSegura.slot + 1;
+      if (t.location === 'META') return t.stepsWalked;
       return t.stepsWalked;
     };
     const activeInmates = offender.tokens.filter(
-      (t) => !t.isPolice && t.location !== 'CELDA' && t.location !== 'META'
+      (t) => !t.isPolice && t.location !== 'PATIO' && t.stepsWalked < META_STEP
     );
     const target = activeInmates.reduce<TokenState | null>(
       (furthest, candidate) =>
@@ -1445,20 +1536,20 @@ export function resolveDiceRoll(state: GameState, dice: [number, number]): {
     );
 
     if (target) {
-      target.prisonState = 'ENCARCELADO';
-      target.location = 'CELDA';
+      target.prisonState = 'EN_PATIO';
+      target.location = 'PATIO';
       target.logicalCoordYX = null;
       target.stepsWalked = -1;
       target.trackIndex = null;
-      target.altLane = null;
-      target.casaSlot = null;
+      target.casaSegura = null;
+      target.metaSlot = null;
     }
 
     logs = addLog(
       logs,
       state.turnNumber,
       offender.color,
-      `¡APAÑADO! ${offender.name} sacó 3 pares seguidos y pierde ficha.`,
+      `¡APAÑADO! ${offender.name} sacó 3 pares seguidos: su reo regresa al patio.`,
       `LOCKED UP! ${offender.name} rolled 3 doubles in a row!`,
       'capture'
     );
@@ -1592,7 +1683,7 @@ export function chooseAIMove(state: GameState, difficulty: AIDifficulty): LegalM
     if (m.toSteps > MAX_TRACK_STEPS && m.fromSteps <= MAX_TRACK_STEPS && !m.isPoliceMove) {
       score += 68;
     }
-    if (m.kind === 'ENTER_ALT_LANE') score += 38;
+    if (m.kind === 'ENTER_CASA_SEGURA' || m.routeChoice === 'SEGURA') score += 38;
     if (m.kind === 'ADVANCE_TOWER') score += 24;
     if (m.willLandSafeShadow) score += 34;
     score += m.steps * 1.4;
@@ -1661,7 +1752,7 @@ export function setCorruptPoliceEnabled(state: GameState, enabled: boolean): Gam
       .filter((t) => !t.isPolice)
       .map((t) => ({
         ...t,
-        altLane: t.altLane ? { ...t.altLane } : null,
+        casaSegura: t.casaSegura ? { ...t.casaSegura } : null,
         logicalCoordYX: t.logicalCoordYX ? { ...t.logicalCoordYX } : null,
       }));
     if (!enabled) {
@@ -1678,8 +1769,8 @@ export function setCorruptPoliceEnabled(state: GameState, enabled: boolean): Gam
           stepsWalked: POLICE_HOME_STEPS,
           trackIndex: geom.colored3Index,
           logicalCoordYX: getCoordYXForTrackIndex(geom.colored3Index),
-          altLane: null,
-          casaSlot: null,
+          casaSegura: null,
+          metaSlot: null,
         }
       : createPoliceTokenForPlayer(p.seatIndex, idx);
     return {

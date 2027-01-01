@@ -38,3 +38,10 @@ Coordenadas (fila, columna), fila 1 arriba, columna 1 a la izquierda.
 Las 4 caras del patio van disminuidas ½ casilla al interior:
 arriba fila 3.5, abajo fila 12.5, izquierda columna 3.5, derecha columna 12.5.
 Las subdivisiones 32×32 no se eliminan.
+
+## Sincronización canónica (2026-12-31)
+
+- Escala 1–16 con cada número en el centro de su casilla; coordenadas (fila, columna).
+- En cada 14 ajena se elige Ruta Recta o Ruta Segura (14 → casa 1–7 → 4), también atravesando toda la casa en un tiro. Nunca se entra a la propia casa.
+- Conteo X → zigzag 7: 61 movimientos por recta; 70 por las tres casas seguras ajenas. No hay paso extra después del 7.
+- Bono +10, torres y Policías Corruptos siguen sin decisión de Daniel: no son reglamento canónico.

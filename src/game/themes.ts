@@ -111,7 +111,7 @@ export const PALACIO_PALETTES: Record<Exclude<PalacioPaletteId, 'custom'>, Palac
     nameEs: 'Crujía de Latón',
     nameEn: 'Brass Cellblock',
     descEs: 'Carbón cálido, bronce forjado y faroles ámbar del patio.',
-    descEn: 'Warm charcoal, forged bronze and amber courtyard lanterns.',
+    descEn: 'Warm charcoal, forged bronze and amber patio lanterns.',
     bg: '#120F0B',
     surface: '#1D1812',
     surfaceAlt: '#292118',
@@ -151,7 +151,7 @@ export const PALACIO_PALETTES: Record<Exclude<PalacioPaletteId, 'custom'>, Palac
   patio_esmeralda: {
     id: 'patio_esmeralda',
     nameEs: 'Patio Esmeralda',
-    nameEn: 'Emerald Courtyard',
+    nameEn: 'Emerald Patio',
     descEs: 'Pizarra verde, cobre oxidado y paño clásico de mesa.',
     descEn: 'Deep green slate, oxidized copper and classic baize table.',
     bg: '#08120E',
