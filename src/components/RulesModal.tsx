@@ -71,8 +71,8 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, lang, onClose }) =
             </h3>
             <p>
               {isEs
-                ? 'Si caes sobre un reo rival en casilla vulnerable, lo capturas y regresa al patio. Las casillas de color (9, X, 3) y las casas/zonas seguras 1–7 protegen. El bono +10 y la prioridad Sacar→Pegar→Mover que hoy aplica el juego siguen sin decisión canónica de Daniel.'
-                : 'Landing on a rival inmate on a vulnerable cell captures him back to the patio. Colored tiles (9, X, 3) and safe home lanes 1-7 protect. The +10 bonus and Release-Capture-Move priority currently in the game are not canonical decisions yet.'}
+                ? 'Si caes sobre un reo rival en casilla vulnerable, lo capturas y regresa al patio. Las casillas de color (9, X, 3) y las casas/zonas seguras 1–7 protegen. Al capturar ganas bono +10; si ese avance captura otra vez y las condiciones lo permiten, desencadena otro +10, y la cadena puede repetirse mientras cada captura sea legal. La prioridad Sacar→Pegar→Mover sigue sin decisión canónica.'
+                : 'Landing on a rival inmate on a vulnerable cell captures him back to the patio. Colored tiles (9, X, 3) and safe home lanes 1-7 protect. Capturing earns a +10 bonus; if that advance captures again and conditions allow, it triggers another +10, and the chain may repeat while each capture is legal. Release-Capture-Move priority is not a canonical decision yet.'}
             </p>
           </section>
 
@@ -82,19 +82,19 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, lang, onClose }) =
             </h3>
             <p>
               {isEs
-                ? 'La CASA / ZONA SEGURA es el 1–7 desplazado de cada color, no el zigzag de esquina. En cada casilla 14 ajena eliges: Ruta Recta por el perímetro, o Ruta Segura 14 → 1–7 → 4, que cuesta 3 movimientos más y también vale si un solo tiro atraviesa toda la zona y converge o pasa de la 4. Nunca entras a tu propia casa. Por las tres casas ajenas el recorrido es de 70 movimientos. En la meta zigzag va un solo reo por casilla, sin brincar, y llegar al 7 exige tiro exacto. Las torres siguen sin decisión canónica.'
-                : 'The SAFE HOME lane is each color displaced 1-7, not the corner zigzag. At each foreign 14 you choose: Straight Route around the perimeter, or Safe Route 14 -> 1-7 -> 4, costing 3 extra moves, including when one roll crosses the whole lane and converges or passes the 4. You never enter your own safe home. Through all three foreign lanes the route is 70 moves. One inmate per goal zigzag cell, no jumping over, and reaching the 7 needs an exact roll. Towers are not a canonical decision yet.'}
+                ? 'La CASA / ZONA SEGURA es el 1–7 desplazado de cada color, no el zigzag de esquina. En cada casilla 14 ajena eliges: Ruta Recta por el perímetro, o Ruta Segura 14 → 1–7 → 4, que cuesta 3 movimientos más y también vale si un solo tiro atraviesa toda la zona y converge o pasa de la 4. Nunca entras a tu propia casa. Por las tres casas ajenas el recorrido es de 70 movimientos. En la meta zigzag va un solo reo por casilla, sin brincar, y llegar al 7 exige tiro exacto. Las torres no pueden entrar a la casa/zona segura: ahí solo entran reos individuales/solos, uno por casilla; una torre debe separarse.'
+                : 'The SAFE HOME lane is each color displaced 1-7, not the corner zigzag. At each foreign 14 you choose: Straight Route around the perimeter, or Safe Route 14 -> 1-7 -> 4, costing 3 extra moves, including when one roll crosses the whole lane and converges or passes the 4. You never enter your own safe home. Through all three foreign lanes the route is 70 moves. One inmate per goal zigzag cell, no jumping over, and reaching the 7 needs an exact roll. Towers cannot enter the safe home lane: only individual/solo inmates enter there, one per cell; a tower must split up.'}
             </p>
           </section>
 
           <section className="space-y-1.5">
             <h3 className="font-display text-lg font-bold text-[#F59E0B]">
-              {isEs ? '5. Policías Corruptos (sin decisión canónica)' : '5. Corrupt Police (not a canonical decision)'}
+              {isEs ? '5. Policías Corruptos (desactivados por defecto)' : '5. Corrupt Police (disabled by default)'}
             </h3>
             <p>
               {isEs
-                ? 'Controlado por el botón «Policías corruptos: ACTIVADOS / DESACTIVADOS». Cuando está activado, cada equipo mantiene 1 policía en su casilla marcada 3. Tras tirar los dados y respetando Sacar → Pegar → Mover, si un solo dado permite arrestar legalmente a un reo rival en casilla vulnerable (sin torre ni casilla segura), el policía sale de la casilla 3, realiza el arresto devolviendo al reo al patio y regresa a la casilla 3 consumiendo solo ese dado (sin bono +10 ni dados extra), dejando el otro dado libre para tus reos. Si no hay arresto legal, el policía nunca abandona su casilla 3.'
-                : 'Controlled by the «Corrupt Police: ENABLED / DISABLED» setting. When enabled, each squad keeps 1 officer anchored on its colored 3 tile. After rolling dice and respecting Release → Capture → Move, if a single die allows legally arresting a rival inmate on a vulnerable square (not safe or tower), the officer leaves tile 3, sends the rival back to the patio, and returns to tile 3 consuming only that 1 die (no +10 bonus or extra roll), leaving the other die available for your inmates. If no legal arrest exists, the officer never leaves tile 3.'}
+                ? 'Están desactivados por defecto y solo actúan si se decide activarlos con el botón «Policías corruptos: ACTIVADOS / DESACTIVADOS». Cuando está activado, cada equipo mantiene 1 policía en su casilla marcada 3. Tras tirar los dados y respetando Sacar → Pegar → Mover, si un solo dado permite arrestar legalmente a un reo rival en casilla vulnerable (sin torre ni casilla segura), el policía sale de la casilla 3, realiza el arresto devolviendo al reo al patio y regresa a la casilla 3 consumiendo solo ese dado (sin bono +10 ni dados extra), dejando el otro dado libre para tus reos. Si no hay arresto legal, el policía nunca abandona su casilla 3.'
+                : 'They are disabled by default and only act if expressly enabled with the «Corrupt Police: ENABLED / DISABLED» setting. When enabled, each squad keeps 1 officer anchored on its colored 3 tile. After rolling dice and respecting Release → Capture → Move, if a single die allows legally arresting a rival inmate on a vulnerable square (not safe or tower), the officer leaves tile 3, sends the rival back to the patio, and returns to tile 3 consuming only that 1 die (no +10 bonus or extra roll), leaving the other die available for your inmates. If no legal arrest exists, the officer never leaves tile 3.'}
             </p>
           </section>
         </div>

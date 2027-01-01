@@ -20,8 +20,11 @@ En cada casilla 14 ajena el jugador elige Ruta Recta o Ruta Segura
 (14 → 1–7 → 4, también atravesando toda la zona en un tiro); cada casa
 segura agrega 3 movimientos frente a la recta. Recta X→zigzag 7: 61
 movimientos. Por las tres casas seguras ajenas: 70 movimientos.
-Bono +10, torres y Policías Corruptos siguen sin decisión de Daniel y no
-forman parte de este recorrido canónico.
+Bono +10: al capturar avanza 10 y puede encadenar otra captura con otro
++10 si las condiciones lo permiten, repetible mientras cada captura sea
+legal. Torres: no entran a la casa/zona segura; ahí solo reos
+individuales/solos, uno por casilla, y la torre debe separarse. Policías
+Corruptos: desactivados por defecto, salvo activación expresa.
 
 Orientación del texto: azul de arriba a abajo, rojo de izquierda a derecha,
 amarillo de abajo a arriba, verde de derecha a izquierda (de cabeza).

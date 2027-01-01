@@ -376,7 +376,7 @@ test('10. Tabla exacta de liberación: rechaza 6+1/6+2/6+4/6+5 y valida 1+5, 2+4
 });
 
 // 11. Captures & +10 bonus
-test('11. Captura en casilla vulnerable devuelve al rival al patio y activa bono +10 (sin decidir)', () => {
+test('11. Captura en casilla vulnerable devuelve al rival al patio y activa bono +10', () => {
   const st = makeReadyState();
   const redIdx = st.players.findIndex((p) => p.color === 'red');
   assert.ok(redIdx >= 0);
@@ -1455,6 +1455,82 @@ test('Canónica 8. Sin meta morada ni coordenada extra en motor, UI, textos ni e
   });
   assert.ok(texts.includes('1') && texts.includes('16'));
   assert.ok(!texts.includes('0'));
+});
+
+
+test('Canónica 9. Bono +10 encadena otra captura y da otro +10, repetible', () => {
+  const st = makeReadyState();
+  placeBlue(st, 0, 3); // track 9; captura con 3 en track 12
+  const victims: Array<[string, number]> = [['red', 12], ['yellow', 22], ['green', 32]];
+  for (const [color, trackIndex] of victims) {
+    const idx = st.players.findIndex((p) => p.color === color);
+    const victim = st.players[idx].tokens[0];
+    victim.prisonState = 'EN_CIRCUITO';
+    victim.location = 'TRACK';
+    victim.stepsWalked = (trackIndex - (6 + idx * 15) + 60) % 60;
+    victim.trackIndex = trackIndex;
+  }
+  const rolled = resolveDiceRoll(st, [3, 2]);
+  const firstCapture = rolled.nextState.legalMoves.find(
+    (m) => m.tokenId === st.players[0].tokens[0].id && m.willCaptureTokenIds.length > 0
+  )!;
+  let applied = applyMoveOption(rolled.nextState, firstCapture);
+  assert.deepEqual(applied.nextState.pendingBonusSteps, [10]);
+
+  // Primer bono: paso 6 -> 16, captura en track 22 y desencadena otro +10.
+  let bonusState = advanceAfterAnimation(applied.nextState);
+  let bonusCapture = bonusState.legalMoves.find(
+    (m) => m.kind === 'CAPTURE_BONUS_10' && m.willCaptureTokenIds.length > 0
+  )!;
+  assert.equal(bonusCapture.toSteps, 16);
+  applied = applyMoveOption(bonusState, bonusCapture);
+  assert.equal(applied.capturedTokens.length, 1);
+  assert.deepEqual(applied.nextState.pendingBonusSteps, [10], 'la captura del bono da otro +10');
+
+  // Segundo bono encadenado: paso 16 -> 26, captura en track 32 y otro +10.
+  bonusState = advanceAfterAnimation(applied.nextState);
+  bonusCapture = bonusState.legalMoves.find(
+    (m) => m.kind === 'CAPTURE_BONUS_10' && m.willCaptureTokenIds.length > 0
+  )!;
+  assert.equal(bonusCapture.toSteps, 26);
+  applied = applyMoveOption(bonusState, bonusCapture);
+  assert.equal(applied.capturedTokens.length, 1);
+  assert.deepEqual(applied.nextState.pendingBonusSteps, [10], 'la cadena se repite');
+  for (const [color] of victims) {
+    const idx = applied.nextState.players.findIndex((p) => p.color === color);
+    assert.equal(applied.nextState.players[idx].tokens[0].location, 'PATIO');
+  }
+});
+
+test('Canónica 10. Torre rechazada en casa segura: entra solo un reo individual', () => {
+  const st = makeReadyState();
+  placeBlue(st, 0, 14); // divergencia roja
+  placeBlue(st, 1, 14); // torre azul en la 14
+  const moves = resolveDiceRoll(st, [2, 1]).nextState.legalMoves;
+  assert.ok(moves.some((m) => m.kind === 'ADVANCE_TOWER' && m.partnerTokenId), 'la torre sí avanza por el perímetro');
+  assert.ok(!moves.some((m) => m.routeChoice === 'SEGURA' && m.partnerTokenId), 'ninguna torre entra a casa segura');
+  const solo = moves.find((m) => m.kind === 'ENTER_CASA_SEGURA' && !m.partnerTokenId)!;
+  assert.ok(solo, 'un reo solo sí puede separarse y entrar');
+  const applied = applyMoveOption(resolveDiceRoll(st, [2, 1]).nextState, solo);
+  const inCasa = applied.nextState.players[0].tokens.filter((t) => t.location === 'CASA_SEGURA');
+  assert.equal(inCasa.length, 1, 'uno por casilla en casa segura');
+  assert.equal(
+    applied.nextState.players[0].tokens.filter((t) => t.location === 'TRACK' && t.stepsWalked === 14).length,
+    1,
+    'el compañero se queda fuera: la torre se separó'
+  );
+});
+
+test('Canónica 11. Policías Corruptos desactivados por defecto, salvo activación expresa', () => {
+  const byDefault = createInitialGameState(make4PlayerSetup());
+  assert.equal(byDefault.corruptPoliceEnabled, false);
+  assert.ok(!byDefault.players.flatMap((p) => p.tokens).some((t) => t.isPolice));
+  const title = readFileSync(new URL('../components/TitleScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(title.includes('useState(false)'), 'la pantalla inicial arranca desactivada');
+  assert.ok(!title.includes('preferredCorruptPolice'), 'no hereda activación de una partida anterior');
+  const expresslyEnabled = createInitialGameState({ ...make4PlayerSetup(), corruptPoliceEnabled: true });
+  assert.equal(expresslyEnabled.corruptPoliceEnabled, true);
+  assert.equal(expresslyEnabled.players.flatMap((p) => p.tokens).filter((t) => t.isPolice).length, 4);
 });
 
 

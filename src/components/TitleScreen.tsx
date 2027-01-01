@@ -42,9 +42,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const [difficulty, setDifficulty] = useState<AIDifficulty>(
     stats.preferredDifficulty || 'tactico'
   );
-  const [corruptPoliceEnabled, setCorruptPoliceEnabled] = useState(
-    Boolean(stats.preferredCorruptPolice)
-  );
+  // Decisión de Daniel (2026-12-31): desactivados por defecto en cada partida;
+  // solo se activan si el jugador lo decide expresamente en esta pantalla.
+  const [corruptPoliceEnabled, setCorruptPoliceEnabled] = useState(false);
   const [seats, setSeats] = useState([
     { isAI: false, name: 'Lucía' },
     { isAI: true, name: 'Mateo' },

@@ -44,4 +44,6 @@ Las subdivisiones 32×32 no se eliminan.
 - Escala 1–16 con cada número en el centro de su casilla; coordenadas (fila, columna).
 - En cada 14 ajena se elige Ruta Recta o Ruta Segura (14 → casa 1–7 → 4), también atravesando toda la casa en un tiro. Nunca se entra a la propia casa.
 - Conteo X → zigzag 7: 61 movimientos por recta; 70 por las tres casas seguras ajenas. No hay paso extra después del 7.
-- Bono +10, torres y Policías Corruptos siguen sin decisión de Daniel: no son reglamento canónico.
+- Bono +10 (decisión de Daniel, 2026-12-31): al capturar avanza 10; si ese avance captura otra vez y las condiciones lo permiten, desencadena otro +10, repetible mientras cada captura sea legal.
+- Torres: no pueden entrar a la casa/zona segura; ahí solo reos individuales/solos, uno por casilla. La torre debe separarse.
+- Policías Corruptos: desactivados por defecto; solo actúan si se decide activarlos.

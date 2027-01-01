@@ -584,7 +584,8 @@ function buildTowerAdvanceMove(
   if (token.location !== 'TRACK' || partner.location !== 'TRACK') return null;
   if (token.id > partner.id) return null; // Deduplicate pair representation
   const toSteps = token.stepsWalked + steps;
-  // Torres (sin decisión canónica de Daniel): no entran a casa segura ni a meta; perímetro paso <=54
+  // Torres (decisión de Daniel, 2026-12-31): NO entran a casa/zona segura;
+  // ahí solo reos individuales/solos, uno por casilla. La torre se separa.
   if (toSteps > MAX_TRACK_STEPS) return null;
   if (!isTrackAndMetaPathClear(state, playerIdx, token.stepsWalked, toSteps)) return null;
 
@@ -908,8 +909,9 @@ function keepRouteChoicePairs(
 export function computeLegalMoves(state: GameState): LegalMoveOption[] {
   const player = state.players[state.currentPlayerIdx];
 
-  // 1. Bono +10 (sin decisión canónica de Daniel): si sigue presente, también
-  // debe ofrecer Ruta Recta / Ruta Segura al cruzar una 14 ajena.
+  // 1. Bono +10 (decisión de Daniel, 2026-12-31): puede encadenar otra
+  // captura y dar otro +10 si las condiciones lo permiten. También ofrece
+  // Ruta Recta / Ruta Segura al cruzar una 14 ajena.
   if (state.pendingBonusSteps.length > 0) {
     const bonusSteps = state.pendingBonusSteps[0];
     const bonusMoves: LegalMoveOption[] = [];
@@ -1263,7 +1265,8 @@ export function applyMoveOption(state: GameState, move: LegalMoveOption): MoveRe
         'capture'
       );
     } else {
-      // Ordinary inmate capture grants +10 bonus steps
+      // Ordinary inmate capture grants +10; if this was itself a bonus capture,
+      // the queue shifts above and this push chains another +10 (repeatable).
       nextBonusSteps.push(10);
       logs = addLog(
         logs,
